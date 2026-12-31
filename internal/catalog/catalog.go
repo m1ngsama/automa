@@ -200,11 +200,13 @@ func (c *Catalog) Named(ctx context.Context, ids []string) ([]provider.Package, 
 	return c.query(ctx, `SELECT * FROM packages WHERE id IN (SELECT value FROM json_each(?)) ORDER BY id,source`, string(data))
 }
 
+var escapeLike = strings.NewReplacer("!", "!!", "%", "!%", "_", "!_")
+
 func (c *Catalog) Search(ctx context.Context, src, term string, limit int) ([]provider.Package, error) {
 	if term == "" || limit < 1 {
 		return nil, errors.New("provide a query and a positive limit")
 	}
-	prefix := strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(term) + "%"
+	prefix := escapeLike.Replace(term) + "%"
 	hits, err := c.query(ctx, `SELECT * FROM packages WHERE id LIKE ?1 ESCAPE '!' AND (?2='' OR source=?2)
             ORDER BY id,source LIMIT ?3`, prefix, src, limit)
 	if err != nil || len(hits) == limit || utf8.RuneCountInString(term) < 3 {
