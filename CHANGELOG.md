@@ -2,16 +2,6 @@
 
 ## 0.0.1 - 2026-12-31
 
-### Changed
-
-- Versioning restarts at 0.0.1. The [v1.0.0 tag](https://github.com/m1ngsama/automa/tree/v1.0.0) preserves the previous CLI and its seven templates.
-- Set `AUTOMA_ROOT` to the directory containing your Compose projects. Without it, automa looks next to the executable. Use `automa status <project>` for each project.
-- Use `automa compose <project> <args...>` when the project name matches a command.
-
-### Removed
-
-- The old installer, bundled projects and configuration wizard are gone. Save your Compose files and settings before switching. Keep directory names unchanged so Compose can find existing volumes.
-
 ### Added
 
 - Install with Homebrew, Scoop or the macOS and Linux installer. Release ZIPs cover macOS, Linux and Windows on x64 and ARM64.

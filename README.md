@@ -28,9 +28,6 @@ brew:fd | apt:fd-find | winget:sharkdp.fd
 automa checks what's installed, previews the native command and asks before installing missing tools.
 Search works offline after a sync. You can use the CLI without an account or an AI service.
 
-> Using [v1.0.0](https://github.com/m1ngsama/automa/tree/v1.0.0)? Keep the old checkout intact.
-> [Read the migration notes](#coming-from-v100) before switching.
-
 ## Install
 
 Choose one method. The binaries include SQLite and run without Go.
@@ -182,15 +179,5 @@ automa blog stop
 Use `status` to see running containers. The service picker acts on the whole project.
 Pass other Compose arguments directly after the project name.
 For a project named after a command, use the explicit form, such as `automa compose list ps`.
-
-## Coming from v1.0.0
-
-The Go CLI starts at 0.0.1. It replaces the Bash installer and bundled templates.
-Install it separately. Switching branches in the old checkout can remove tracked Compose files.
-Back up each project's configuration, secrets and data. Keep the project directory names and volume mappings.
-
-Point `AUTOMA_ROOT` at the existing parent directory and run `automa list` and `automa check` before deploying.
-The new `update` command upgrades a local software package.
-For a Compose project, use `automa compose blog pull` followed by `automa deploy blog`.
 
 [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Brand assets](.github/brand) · [MIT license](LICENSE)
