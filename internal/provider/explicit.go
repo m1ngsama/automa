@@ -73,3 +73,32 @@ func explicitIDs(source string, rows []string) ([]string, error) {
 	slices.Sort(ids)
 	return slices.Compact(ids), nil
 }
+
+// CaskNames checks the installed tokens against their tap-qualified names.
+// Homebrew omits tap names from its versioned inventory.
+func CaskNames(ctx context.Context, tokens []string) ([]string, error) {
+	out, err := inventoryOutput(ctx, "brew", "list", "--cask", "--full-name", "-1")
+	if err != nil {
+		return nil, err
+	}
+	names, err := explicitIDs("cask", strings.Split(out, "\n"))
+	if err != nil {
+		return nil, err
+	}
+	full := make(map[string]string, len(names))
+	for _, name := range names {
+		token := name[strings.LastIndexByte(name, '/')+1:]
+		if full[token] != "" {
+			return nil, fmt.Errorf("multiple taps provide the installed cask %q", token)
+		}
+		full[token] = name
+	}
+	result := make([]string, len(tokens))
+	for i, token := range tokens {
+		if full[token] == "" {
+			return nil, fmt.Errorf("could not verify the tap for cask %q", token)
+		}
+		result[i] = full[token]
+	}
+	return result, nil
+}

@@ -21,6 +21,12 @@ func exportProfile(ctx context.Context, args []string, asJSON bool) error {
 		if err != nil {
 			return nil, err
 		}
+		if src == "cask" && len(ids) > 0 {
+			ids, err = provider.CaskNames(ctx, ids)
+			if err != nil {
+				return nil, err
+			}
+		}
 		for i, id := range ids {
 			ids[i] = src + ":" + id
 		}
