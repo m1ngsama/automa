@@ -27,6 +27,7 @@ const usage = `automa  ·  Search software and run local Compose projects
 
   automa                             Open the fzf menu
   automa doctor                      Show platform, managers and cached sources
+  automa self-update [--check]       Check for a release or upgrade a curl installation
   automa sync [source ...]           Refresh catalogs for detected or named managers
   automa available                   List all local installation candidates
   automa installed [source ...]      List installed packages and versions
@@ -56,7 +57,7 @@ const usage = `automa  ·  Search software and run local Compose projects
 Use source:id for an exact native package, e.g. brew:ripgrep or winget:Mozilla.Firefox.
 Sources: brew, cask, winget, scoop, apt, dnf, pacman, flatpak.
 Use --json before doctor, available, installed, updates, export, search, info, diff, plan, catalog, list or services.
-Prefix install, update, remove or apply with --yes to skip automa's confirmation.
+Prefix install, update, remove, apply or self-update with --yes to skip automa's confirmation.
 Use --version to print the version.`
 
 func main() {
@@ -124,7 +125,7 @@ func run(ctx context.Context, args []string) (err error) {
 	if asJSON && !slices.Contains([]string{"doctor", "available", "installed", "updates", "export", "search", "info", "diff", "plan", "catalog", "list", "services"}, cmd) {
 		return fmt.Errorf("--json is not supported for %q", cmd)
 	}
-	if yes && !slices.Contains([]string{"install", "remove", "update", "apply"}, cmd) {
+	if yes && !slices.Contains([]string{"install", "remove", "update", "apply", "self-update"}, cmd) {
 		return fmt.Errorf("--yes is not supported for %q", cmd)
 	}
 	switch cmd {
@@ -136,6 +137,8 @@ func run(ctx context.Context, args []string) (err error) {
 		return nil
 	case "catalog", "init":
 		return blueprintCommand(ctx, args, asJSON)
+	case "self-update":
+		return selfUpdate(ctx, rest, yes)
 	case "export":
 		return exportProfile(ctx, rest, asJSON)
 	case "installed", "updates":
