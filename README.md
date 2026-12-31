@@ -31,8 +31,12 @@ The [installer](scripts/install.sh.in) downloads the latest ZIP for your machine
 and installs `automa` in `~/.local/bin`. You need curl, unzip and either sha256sum or shasum.
 Follow the printed PATH instructions if needed, then run `automa doctor`. You can install without sudo or Go.
 
-To upgrade, move the old executable aside and run the command again. The installer leaves existing files in place.
 In Bash or Zsh scripts, run `set -o pipefail` first so the pipeline reports download failures.
+
+Starting with v0.1.0, run `automa self-update --check` to check GitHub for a newer release.
+Run `automa self-update` to download it, verify the ZIP's SHA-256 against GitHub's release metadata
+and replace `~/.local/bin/automa` after confirmation.
+If you're upgrading from v0.0.1, move the old executable aside and run the installer again.
 
 ### Scoop on Windows
 
@@ -90,6 +94,7 @@ Pick the command for your machine. Each previews an install without running it.
 | DNF | `automa plan dnf:fd-find` |
 | Pacman | `automa plan pacman:fd` |
 | WinGet | `automa plan winget:sharkdp.fd` |
+| Scoop | `automa plan scoop:main/fd` |
 
 Use `install` in place of `plan` when you're ready.
 See the [package guide](docs/packages.md) for casks, Flatpak, updates, removals and JSON output.
@@ -99,10 +104,10 @@ and run `automa`. Direct commands work without fzf except for `export --pick`.
 
 ## Move your tools
 
-The `fd` file finder has different names in Homebrew, APT and WinGet. One line in an automa list covers all three.
+The `fd` file finder has different names across package managers. One line can cover macOS, Linux and Windows.
 
 ```text
-brew:fd | apt:fd-find | winget:sharkdp.fd
+brew:fd | apt:fd-find | winget:sharkdp.fd | scoop:main/fd
 ```
 
 On the original machine, export a list to a new file. Add `--pick` to choose a subset with Tab and Enter.
@@ -141,35 +146,40 @@ If some lines need attention, you can [install only the resolved subset](docs/pa
 
 ## Run a Compose project
 
+Browse the built-in Nginx, Memcached and NATS templates offline. Search by keyword or use an exact name to see the Compose file.
+
+```sh
+automa catalog
+automa catalog cache
+automa catalog nginx
+```
+
+Each template pins an image by digest and binds its port to `127.0.0.1`.
+Use `automa --json catalog` for the image, homepage, port and Compose file of each service.
+
 Set `AUTOMA_ROOT` to the parent directory of your [trusted Compose projects](https://docs.docker.com/compose/trust-model/).
 For example, run `export AUTOMA_ROOT="$HOME/projects"` in a POSIX shell or `$env:AUTOMA_ROOT = "$HOME/projects"` in PowerShell.
 If you leave it unset, automa looks next to the executable.
-Save this example as `blog/compose.yaml` under the parent directory.
 
-```yaml
-services:
-  web:
-    image: nginx:alpine
-    ports:
-      - "127.0.0.1:8080:80"
-```
-
-Check the [Compose plugin](https://docs.docker.com/compose/install/), find the service and validate the files.
+Create `blog/compose.yaml` from the preview. The command leaves existing directories untouched and starts no containers.
+If you already have a Compose project, skip `init` and use your project name in place of `blog`.
 
 ```sh
+automa init nginx blog
 docker compose version
 automa list
 automa services nginx
 automa check
 ```
 
-Run `docker info` to check the engine. When it's running, `automa deploy blog` validates the project and runs `docker compose up --wait`.
+Review the file and check the [Compose plugin](https://docs.docker.com/compose/install/) and engine with `docker info`.
+Run `automa deploy blog` to validate the project and start it with `docker compose up --wait`.
 Open [localhost:8080](http://localhost:8080), then inspect or stop the project.
 
 ```sh
 automa status blog
 automa blog logs --tail 50
-automa blog stop
+automa blog down
 ```
 
 `services` searches configured projects, service names and images in active profiles.

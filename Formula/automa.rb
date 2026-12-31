@@ -1,28 +1,28 @@
 class Automa < Formula
   desc "Search native packages and manage Docker Compose projects"
   homepage "https://github.com/m1ngsama/automa"
-  version "0.0.1"
+  version "0.1.0"
   license "MIT"
 
   on_macos do
     on_arm do
-      url "https://github.com/m1ngsama/automa/releases/download/v0.0.1/automa-darwin-arm64.zip"
-      sha256 "8dd0817b5f266eb6c009c02c2de00cfb2902d99428f0c26e2d399034c0ae5b37"
+      url "https://github.com/m1ngsama/automa/releases/download/v0.1.0/automa-darwin-arm64.zip"
+      sha256 "42a7054a8c9a21c0b30ba65a3384ac7d863c402b1c28cbd88a8ed4bb300dd0be"
     end
     on_intel do
-      url "https://github.com/m1ngsama/automa/releases/download/v0.0.1/automa-darwin-amd64.zip"
-      sha256 "6efd4bfdb0b6385ff85d983f80cc28656640616b5e06c2b49358f5f20be181d9"
+      url "https://github.com/m1ngsama/automa/releases/download/v0.1.0/automa-darwin-amd64.zip"
+      sha256 "e8a9c1d6a96504f2f5095652268c0ffc16aeaba497dce990b38c44742f18931f"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/m1ngsama/automa/releases/download/v0.0.1/automa-linux-arm64.zip"
-      sha256 "6ef60bb9557e8319b27537e5d49542f02986434d90443bf5bf4756e6bdd78e7a"
+      url "https://github.com/m1ngsama/automa/releases/download/v0.1.0/automa-linux-arm64.zip"
+      sha256 "f99ef63240777f3798746ff6fa84f7a4d0676bdee88cabebfc551bc71580224c"
     end
     on_intel do
-      url "https://github.com/m1ngsama/automa/releases/download/v0.0.1/automa-linux-amd64.zip"
-      sha256 "09021c47002d773bce77b7dad46ef0c946a2c7f40ea63d63aeca1355e44ec812"
+      url "https://github.com/m1ngsama/automa/releases/download/v0.1.0/automa-linux-amd64.zip"
+      sha256 "fba1607fe910d2cb5f9664e712dd9123670f84cc5f3ba5b3f9c181e401207ae1"
     end
   end
 

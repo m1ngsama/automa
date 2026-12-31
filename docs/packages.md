@@ -12,6 +12,7 @@
 | `brew` | Homebrew on macOS or Linux | [Core formulae](https://formulae.brew.sh/docs/api/) and platform variations |
 | `cask` | Homebrew on macOS | [Casks](https://formulae.brew.sh/cask/) and supported platforms |
 | `winget` | WinGet on Windows | Community index with IDs, display names and latest versions |
+| `scoop` | Scoop on Windows | Manifests in the current user's local [buckets](https://github.com/ScoopInstaller/Scoop/wiki/Buckets) |
 | `apt` | APT and dpkg on Linux | Native amd64 or arm64 and architecture-independent packages from `apt-cache dumpavail` |
 | `dnf` | DNF and RPM on Linux | Cached repositories accessible to `dnf repoquery` |
 | `pacman` | Pacman on Linux | Packages in the local sync databases |
@@ -82,6 +83,10 @@ After a successful command, automa checks whether the package is present or abse
   automa fetches the public index over HTTPS without independently verifying the MSIX signature.
   Installation uses the exact ID with the [local client](https://learn.microsoft.com/en-us/windows/package-manager/winget/install).
   Truncated IDs in the client's status output can prevent verification.
+- Scoop requires `scoop` and `scoop.ps1` on PATH. Run `scoop update` to refresh your buckets before `automa sync scoop`.
+  Include the bucket in every ID, as in `automa plan scoop:main/fd`.
+  automa checks the installed app's origin before it updates or removes an app by name.
+  Inventory excludes global installs, direct URLs and apps with unknown origins. Update checks use `scoop status --local` and skip held packages.
 
 ## Portable lists
 
@@ -90,9 +95,12 @@ For a subset, specify sources such as `automa export brew cask`.
 Add `--portable` before the source names to include [known alternatives](../portable.go), with the original ID first.
 Unmapped packages keep their native IDs. Unsupported IDs such as third-party Homebrew taps produce warnings on standard error.
 
+For example, a WinGet export of `Ninja-build.Ninja` includes `apt:ninja-build` for Debian.
+Tools with the same name can behave differently. The Python `apt:yq` and the Go `brew:yq` stay in separate groups.
+
 Homebrew formulae, APT, DNF and Pacman use each manager's record of requested packages.
 This may include preinstalled software and package groups.
-Casks, system-wide Flathub apps and WinGet use the installed inventory.
+Casks, system-wide Flathub apps, WinGet and Scoop use the installed inventory.
 A failed manager query stops the export. Use a new filename because the shell truncates redirected files before starting automa.
 
 You can also write a UTF-8 text file by hand. The limit is 1 MiB. Blank lines and lines starting with `#` are ignored.
@@ -101,7 +109,7 @@ You can also write a UTF-8 text file by hand. The limit is 1 MiB. Blank lines an
 # Development tools
 git
 fzf
-brew:fd | apt:fd-find | dnf:fd-find | pacman:fd | winget:sharkdp.fd
+brew:fd | apt:fd-find | dnf:fd-find | pacman:fd | winget:sharkdp.fd | scoop:main/fd
 ```
 
 Each line is one requirement. If any alternative is installed, the line is satisfied.
@@ -144,7 +152,7 @@ Then check the original list again with `automa diff tools.txt`.
 
 ## Scripting
 
-Put `--json` before `doctor`, `available`, `installed`, `updates`, `export`, `search`, `info`, `diff`, `plan`, `list` or `services`.
+Put `--json` before `doctor`, `available`, `installed`, `updates`, `export`, `search`, `info`, `diff`, `plan`, `catalog`, `list` or `services`.
 JSON plans include native argument arrays. Use plain text output from `export` and `diff --missing` for input to `apply`.
 
 `diff` returns 0 when all requirements are satisfied, 2 for differences and 1 for a failed comparison.
@@ -161,7 +169,7 @@ esac
 ```
 
 `diff --missing` returns 0 on a successful comparison, even with skipped lines.
-Prefix `install`, `update`, `remove` or `apply` with `--yes` to skip automa's confirmation.
+Prefix `install`, `update`, `remove`, `apply` or `self-update` with `--yes` to skip automa's confirmation.
 Native prompts, license agreements and privilege checks still apply.
 
 ## Troubleshooting

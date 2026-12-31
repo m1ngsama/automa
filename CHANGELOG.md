@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.0 - 2026-12-31
+
+### Changed
+
+- If a project is named `catalog`, `init` or `self-update`, use the explicit form, such as `automa compose catalog ps`. These names now select CLI commands.
+- Portable exports now cover 152 groups across eight sources. Separate mappings keep the two implementations of `yq` apart.
+
+### Added
+
+- Browse Nginx, Memcached and NATS templates offline with `automa catalog`. Preview one with `automa catalog nginx` and create a project with `automa init nginx blog`. Review it before running `automa deploy blog`.
+- Sync local Scoop buckets on Windows with `automa sync scoop`. Preview a package with `automa plan scoop:main/fd` or export a list with `automa export --portable scoop`.
+- Check GitHub for updates with `automa self-update --check`. The macOS and Linux installer supports `automa self-update` starting with this release. For v0.0.1, move the old executable aside and rerun the installer. Homebrew and Scoop users should upgrade through their package manager.
+
 ## 0.0.1 - 2026-12-31
 
 ### Added
