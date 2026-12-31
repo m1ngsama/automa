@@ -48,7 +48,7 @@ func choose(ctx context.Context, title string, choices ...string) (string, error
 }
 
 func menu(ctx context.Context) error {
-	category, err := choose(ctx, "automa", "Search packages", "Compose projects", "Sync catalogs", "System information")
+	category, err := choose(ctx, "automa", "Search packages", "Compose projects", "Search services", "Sync catalogs", "System information")
 	if err != nil {
 		return err
 	}
@@ -57,8 +57,8 @@ func menu(ctx context.Context) error {
 		return run(ctx, []string{"sync"})
 	case "System information":
 		return run(ctx, []string{"doctor"})
-	case "Compose projects":
-		return projectMenu(ctx)
+	case "Compose projects", "Search services":
+		return projectMenu(ctx, category == "Search services")
 	}
 	path, err := cachePath()
 	if err != nil {
@@ -89,23 +89,50 @@ func menu(ctx context.Context) error {
 	return run(ctx, []string{action, target})
 }
 
-func projectMenu(ctx context.Context) error {
+func serviceLabel(s project.Service) string {
+	label := s.Project + "/" + s.Name
+	if s.Image != "" {
+		label += "\t" + s.Image
+	}
+	return label
+}
+
+func projectMenu(ctx context.Context, byService bool) error {
 	root, err := projectsRoot()
 	if err != nil {
 		return err
 	}
-	names, err := project.List(root)
+	var names []string
+	title := "Project"
+	if byService {
+		title = "Service"
+		services, err := project.Services(ctx, root, "")
+		if err != nil {
+			return err
+		}
+		for _, s := range services {
+			names = append(names, serviceLabel(s))
+		}
+		if len(names) == 0 {
+			return errors.New("no active services in local projects")
+		}
+	} else {
+		names, err = project.List(root)
+		if err != nil {
+			return err
+		}
+		if len(names) == 0 {
+			return project.ErrNoProjects
+		}
+	}
+	name, err := choose(ctx, title, names...)
 	if err != nil {
 		return err
 	}
-	if len(names) == 0 {
-		return project.ErrNoProjects
+	if byService {
+		name, _, _ = strings.Cut(name, "/")
 	}
-	name, err := choose(ctx, "Project", names...)
-	if err != nil {
-		return err
-	}
-	choice, err := choose(ctx, name, "Status", "Services", "Logs", "Start", "Stop")
+	choice, err := choose(ctx, "Project "+name, "Status", "Services", "Logs", "Start", "Stop")
 	if err != nil {
 		return err
 	}

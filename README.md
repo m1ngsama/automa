@@ -65,7 +65,7 @@ For example, on Debian with a current APT cache, preview the command before inst
 - Pacman supports installation and removal. Use a [full system upgrade](https://wiki.archlinux.org/title/System_maintenance#Partial_upgrades_are_unsupported) to update installed packages.
 - Public metadata comes over HTTPS. automa reads the WinGet index without independently verifying its MSIX signature. It passes an exact ID to the [local WinGet client](https://learn.microsoft.com/en-us/windows/package-manager/winget/install) for installation. If WinGet truncates the ID in its status output, automa may be unable to verify the result.
 
-For scripts, prefix `doctor`, `available`, `search`, `info`, `plan` or `list` with `--json`. The plan includes an argument array. Prefix `install`, `update` or `remove` with `--yes` to skip automa's confirmation. Native prompts, license agreements and privilege checks still apply.
+For scripts, prefix `doctor`, `available`, `search`, `info`, `plan`, `list` or `services` with `--json`. The plan includes an argument array. Prefix `install`, `update` or `remove` with `--yes` to skip automa's confirmation. Native prompts, license agreements and privilege checks still apply.
 
 ## Run a service
 
@@ -81,12 +81,15 @@ services:
 
 ```sh
 ./automa list
+./automa services nginx
 ./automa check
 ./automa deploy blog
 ./automa status blog
 ./automa blog logs --tail 50
 ./automa blog stop
 ```
+
+`services` searches trusted projects by project name, service name or image. It shows services enabled by the selected Compose profiles. Use `status` to check running containers. The fzf service picker opens the actions for the entire project.
 
 `check` asks Compose for active services in every project. It fails on an empty root, an invalid configuration or a project with no active services. `deploy` checks one project and runs `docker compose up --wait`. The example serves [localhost:8080](http://localhost:8080) until you stop it.
 

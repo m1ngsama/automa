@@ -37,6 +37,7 @@ const usage = `automa  ·  Search software and run local Compose projects
   automa remove <package>            Uninstall one package
 
   automa list                        List local Compose projects
+  automa services [text]             Search active Compose services and images
   automa check                       Validate all local projects
   automa deploy <project>            Validate and start a project with up --wait
   automa status <project>            Show project containers
@@ -45,7 +46,7 @@ const usage = `automa  ·  Search software and run local Compose projects
 
 Use source:id for an exact native package, e.g. brew:ripgrep or winget:Mozilla.Firefox.
 Sources: brew, cask, winget, apt, dnf, pacman, flatpak.
-Prefix doctor, available, search, info, plan or list with --json for scripts.
+Prefix doctor, available, search, info, plan, list or services with --json for scripts.
 Prefix install, update or remove with --yes to skip automa's confirmation.
 Use --version to print the version.`
 
@@ -108,7 +109,7 @@ func run(ctx context.Context, args []string) (err error) {
 		return menu(ctx)
 	}
 	cmd, rest := args[0], args[1:]
-	if asJSON && !slices.Contains([]string{"doctor", "available", "search", "info", "plan", "list"}, cmd) {
+	if asJSON && !slices.Contains([]string{"doctor", "available", "search", "info", "plan", "list", "services"}, cmd) {
 		return fmt.Errorf("--json is not supported for %q", cmd)
 	}
 	if yes && !slices.Contains([]string{"install", "remove", "update"}, cmd) {
@@ -182,6 +183,18 @@ func run(ctx context.Context, args []string) (err error) {
 		}
 		for _, name := range names {
 			fmt.Println(name)
+		}
+		return nil
+	case "services":
+		services, err := project.Services(ctx, root, strings.Join(rest, " "))
+		if err != nil {
+			return err
+		}
+		if asJSON {
+			return output(services)
+		}
+		for _, service := range services {
+			fmt.Println(serviceLabel(service))
 		}
 		return nil
 	case "check":

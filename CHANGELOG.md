@@ -14,6 +14,7 @@
 
 ### Added
 
+- Find active services across trusted projects by name or image with `automa services`. The menu opens the selected service’s project.
 - Detect package managers, sync catalogs, search offline and list local installation candidates with `automa available`.
 - Preview package commands before installing, updating or removing software. Use `--json` with read commands to integrate with other tools.
 - Search projects and software in the fzf menu. Validate projects with `automa check`, start one with `automa deploy <project>` or pass arguments directly to Compose.
