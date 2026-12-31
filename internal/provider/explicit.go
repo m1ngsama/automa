@@ -11,7 +11,7 @@ import (
 )
 
 // Explicit returns sorted, unique IDs marked as manually installed.
-// For casks, Flatpak apps and WinGet, it returns all IDs in the installed inventory.
+// For casks, Flatpak apps, Scoop and WinGet, it returns all IDs in the installed inventory.
 func Explicit(ctx context.Context, source string) ([]string, error) {
 	var args []string
 	switch source {
@@ -23,7 +23,7 @@ func Explicit(ctx context.Context, source string) ([]string, error) {
 		args = []string{"dnf", "--cacheonly", "--quiet", "repoquery", "--userinstalled", "--queryformat", "%{name}\n"}
 	case "pacman":
 		args = []string{"pacman", "-Qqe", "--color", "never"}
-	case "cask", "flatpak", "winget":
+	case "cask", "flatpak", "winget", "scoop":
 		entries, err := Inventory(ctx, source, false)
 		if err != nil {
 			return nil, err

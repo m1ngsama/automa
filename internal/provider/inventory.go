@@ -39,6 +39,8 @@ func Inventory(ctx context.Context, source string, updates bool) ([]Entry, error
 	var entries []Entry
 	var err error
 	switch source {
+	case "scoop":
+		entries, err = scoopInventory(ctx, updates, "")
 	case "brew", "cask", "winget":
 		entries, err = publicInventory(ctx, source, updates)
 	default:

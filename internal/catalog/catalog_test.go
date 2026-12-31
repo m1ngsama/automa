@@ -199,3 +199,18 @@ func TestSearchPrefersNativeNames(t *testing.T) {
 		t.Fatalf("unexpected top two matches: %v, %v", top, err)
 	}
 }
+
+func TestShortScoopSearchAcrossBuckets(t *testing.T) {
+	c := temporary(t)
+	main := provider.Package{Source: "scoop", ID: "main/fd"}
+	extras := provider.Package{Source: "scoop", ID: "extras/fdisk"}
+	if _, err := c.Sync(t.Context(), "scoop", feed(main, extras)); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := c.Search(t.Context(), "scoop", "fd", 30); err != nil || len(got) != 2 {
+		t.Fatalf("expected both buckets for fd, got %v, %v", got, err)
+	}
+	if got, err := c.Search(t.Context(), "", "fd", 1); err != nil || len(got) != 1 {
+		t.Fatalf("expected one match for fd, got %v, %v", got, err)
+	}
+}

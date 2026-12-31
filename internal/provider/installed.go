@@ -25,6 +25,12 @@ func Installed(ctx context.Context, source, id string) (string, error) {
 		args = []string{"pacman", "-Q"}
 	case "flatpak":
 		args = []string{"flatpak", "list", "--system", "--app", "--columns=application,branch,origin,version,active"}
+	case "scoop":
+		entries, err := scoopInventory(ctx, false, id)
+		if err != nil || len(entries) == 0 {
+			return "", err
+		}
+		return entries[0].Version, nil
 	case "winget":
 		args = []string{"winget", "list", "--id", id, "--exact", "--source", "winget", "--disable-interactivity"}
 	}

@@ -209,8 +209,17 @@ func (c *Catalog) Search(ctx context.Context, src, term string, limit int) ([]pr
 	prefix := escapeLike.Replace(term) + "%"
 	hits, err := c.query(ctx, `SELECT * FROM packages WHERE id LIKE ?1 ESCAPE '!' AND (?2='' OR source=?2)
             ORDER BY id,source LIMIT ?3`, prefix, src, limit)
-	if err != nil || len(hits) == limit || utf8.RuneCountInString(term) < 3 {
+	if err != nil || len(hits) == limit {
 		return hits, err
+	}
+	if utf8.RuneCountInString(term) < 3 {
+		if src != "" && src != "scoop" {
+			return hits, nil
+		}
+		more, err := c.query(ctx, `SELECT * FROM packages WHERE source='scoop'
+            AND id LIKE ?1 ESCAPE '!' AND id NOT LIKE ?2 ESCAPE '!'
+            ORDER BY id LIMIT ?3`, "%/"+prefix, prefix, limit-len(hits))
+		return append(hits, more...), err
 	}
 	literal := "\"" + strings.ReplaceAll(term, "\"", "\"\"") + "\""
 	more, err := c.query(ctx, `SELECT p.* FROM search JOIN packages p ON p.rowid=search.rowid

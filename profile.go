@@ -170,13 +170,45 @@ func (state *profileState) shortNames(id string, names []string) []string {
 	return known
 }
 
+type packageSelection struct {
+	seen  map[string]bool
+	scoop map[string]string
+}
+
+func newSelection(installed map[string]provider.Entry) *packageSelection {
+	p := &packageSelection{seen: map[string]bool{}, scoop: map[string]string{}}
+	for _, e := range installed {
+		if e.Source == "scoop" {
+			p.scoop[scoopApp(e.ID)] = e.ID
+		}
+	}
+	return p
+}
+
+func scoopApp(id string) string {
+	_, name, _ := strings.Cut(id, "/")
+	return strings.ToLower(name)
+}
+
+func (p *packageSelection) add(pkg provider.Package) bool {
+	name := strings.ToLower(key(pkg))
+	if p.seen[name] {
+		return false
+	}
+	p.seen[name] = true
+	if pkg.Source == "scoop" {
+		p.scoop[scoopApp(pkg.ID)] = pkg.ID
+	}
+	return true
+}
+
 func planProfile(ctx context.Context, db *catalog.Catalog, requirements []requirement) ([]step, error) {
 	state, err := inspectProfile(ctx, db, requirements)
 	if err != nil {
 		return nil, err
 	}
 	var steps []step
-	planned := map[string]bool{}
+	planned := newSelection(state.installed)
 	for _, r := range state.local {
 		s, err := r.resolve(state.cached, state.installed, planned)
 		if err == nil && s.Action == "install" {
@@ -185,22 +217,23 @@ func planProfile(ctx context.Context, db *catalog.Catalog, requirements []requir
 		if err != nil {
 			return nil, fmt.Errorf("line %d: %w", r.line, err)
 		}
-		name := strings.ToLower(key(s.Package))
-		if !planned[name] {
-			planned[name] = true
+		if planned.add(s.Package) {
 			steps = append(steps, s)
 		}
 	}
 	return steps, nil
 }
 
-func (r requirement) resolve(cached map[string]provider.Package, installed map[string]provider.Entry, planned map[string]bool) (step, error) {
+func (r requirement) resolve(cached map[string]provider.Package, installed map[string]provider.Entry, planned *packageSelection) (step, error) {
 	s := step{Line: r.line, Action: "skip"}
 	if len(r.names) == 0 {
 		return s, errors.New("no local manager for this requirement. Run automa doctor")
 	}
 	var candidates []provider.Package
 	var blocked []error
+	if planned == nil {
+		planned = newSelection(installed)
+	}
 	for _, name := range r.names {
 		p, ok := cached[name]
 		if e, present := installed[name]; present {
@@ -213,9 +246,15 @@ func (r requirement) resolve(cached map[string]provider.Package, installed map[s
 		if !ok {
 			continue
 		}
-		if planned[name] {
+		if planned.seen[name] {
 			s.Package = p
 			return s, nil
+		}
+		if p.Source == "scoop" {
+			if other := planned.scoop[scoopApp(p.ID)]; other != "" && !strings.EqualFold(other, p.ID) {
+				blocked = append(blocked, fmt.Errorf("scoop:%s conflicts with scoop:%s", p.ID, other))
+				continue
+			}
 		}
 		if err := checkInstall(p); err != nil {
 			blocked = append(blocked, err)

@@ -18,6 +18,8 @@ func Local(ctx context.Context, source string, emit func(Package) error) error {
 	defer cancel()
 	var cmd *exec.Cmd
 	switch source {
+	case "scoop":
+		return scoopCatalog(ctx, emit)
 	case "apt":
 		cmd = exec.CommandContext(ctx, "apt-cache", "dumpavail")
 	case "dnf":

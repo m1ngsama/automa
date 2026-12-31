@@ -43,9 +43,10 @@ func diffProfile(ctx context.Context, db *catalog.Catalog, args []string, asJSON
 	}
 	rows := make([]difference, len(reqs))
 	counts := make(map[string]int)
+	current := newSelection(state.installed)
 	for i, r := range state.local {
 		d := difference{Line: r.line, Requirement: strings.Join(reqs[i].names, " | ")}
-		s, err := r.resolve(state.cached, state.installed, nil)
+		s, err := r.resolve(state.cached, state.installed, current)
 		switch {
 		case errors.Is(err, errAmbiguous):
 			d.Status, d.Reason = "ambiguous", err.Error()
@@ -89,16 +90,15 @@ func diffProfile(ctx context.Context, db *catalog.Catalog, args []string, asJSON
 
 func (state *profileState) writeMissing(reqs []requirement, asJSON bool) error {
 	ids := []string{}
-	planned := map[string]bool{}
+	planned := newSelection(state.installed)
 	for i, r := range state.local {
 		s, err := r.resolve(state.cached, state.installed, planned)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Skipped line %d (%s): %s\n", r.line, strings.Join(reqs[i].names, " | "), err)
 			continue
 		}
-		if s.Action == "install" {
+		if s.Action == "install" && planned.add(s.Package) {
 			ids = append(ids, key(s.Package))
-			planned[strings.ToLower(key(s.Package))] = true
 		}
 	}
 	return writeProfileLines(ids, asJSON)

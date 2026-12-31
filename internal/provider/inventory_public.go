@@ -12,6 +12,13 @@ import (
 	"strings"
 )
 
+func powershell() string {
+	if has("pwsh.exe") {
+		return "pwsh.exe"
+	}
+	return "powershell.exe"
+}
+
 func publicInventory(ctx context.Context, source string, updates bool) ([]Entry, error) {
 	switch source {
 	case "brew", "cask":
@@ -31,11 +38,7 @@ func publicInventory(ctx context.Context, source string, updates bool) ([]Entry,
 		if !updates {
 			return wingetInstalled(ctx)
 		}
-		shell := "powershell.exe"
-		if has("pwsh.exe") {
-			shell = "pwsh.exe"
-		}
-		out, err := inventoryOutput(ctx, shell, "-NoProfile", "-NonInteractive", "-Command", wingetQuery)
+		out, err := inventoryOutput(ctx, powershell(), "-NoProfile", "-NonInteractive", "-Command", wingetQuery)
 		if err != nil {
 			return nil, fmt.Errorf("query WinGet updates with the Microsoft.WinGet.Client PowerShell module: %w", err)
 		}

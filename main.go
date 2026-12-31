@@ -52,7 +52,7 @@ const usage = `automa  ·  Search software and run local Compose projects
   automa compose <project> <args...> Use this form for reserved project names
 
 Use source:id for an exact native package, e.g. brew:ripgrep or winget:Mozilla.Firefox.
-Sources: brew, cask, winget, apt, dnf, pacman, flatpak.
+Sources: brew, cask, winget, scoop, apt, dnf, pacman, flatpak.
 Use --json before doctor, available, installed, updates, export, search, info, diff, plan, list or services.
 Prefix install, update, remove or apply with --yes to skip automa's confirmation.
 Use --version to print the version.`
@@ -269,7 +269,7 @@ func syncCatalogs(ctx context.Context, db *catalog.Catalog, sources []string) er
 		switch src {
 		case "brew", "cask", "winget":
 			changes, err = db.Refresh(ctx, src, source.Fetch)
-		case "apt", "pacman", "dnf", "flatpak":
+		case "apt", "pacman", "dnf", "flatpak", "scoop":
 			if !slices.Contains(local, src) {
 				err = fmt.Errorf("no local %s index available", src)
 			} else {

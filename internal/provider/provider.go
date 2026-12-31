@@ -24,6 +24,9 @@ func Available() []string {
 	if runtime.GOOS == "windows" && has("winget") {
 		sources = append(sources, "winget")
 	}
+	if runtime.GOOS == "windows" && has("scoop") && has("scoop.ps1") {
+		sources = append(sources, "scoop")
+	}
 	if runtime.GOOS == "linux" {
 		if has("apt") && has("apt-cache") && has("dpkg-query") {
 			sources = append(sources, "apt")
@@ -55,6 +58,11 @@ func has(command string) bool {
 func ValidateID(source, id string) error {
 	symbols := "._+-"
 	switch source {
+	case "scoop":
+		if !validScoopID(id) {
+			return fmt.Errorf("invalid Scoop ID %q. Use bucket/name", id)
+		}
+		return nil
 	case "brew", "cask", "pacman":
 		symbols += "@"
 	case "winget":
@@ -133,6 +141,16 @@ func Plan(action, source, id string) ([]string, error) {
 			return []string{"pacman", "-R", "--", id}, nil
 		}
 		return []string{"pacman", "-S", "--needed", "--", id}, nil
+	case "scoop":
+		if action != "install" {
+			_, id, _ = strings.Cut(id, "/")
+			if action == "upgrade" {
+				action = "update"
+			} else {
+				action = "uninstall"
+			}
+		}
+		return []string{"scoop", action, id}, nil
 	case "winget":
 		if action == "remove" {
 			action = "uninstall"
