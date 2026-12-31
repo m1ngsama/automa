@@ -42,3 +42,7 @@ minecraft/world_*/
 minecraft/server.jar
 minecraft/libraries/
 minecraft/.fabric/
+
+# Local Go builds
+/automa
+/automa.exe

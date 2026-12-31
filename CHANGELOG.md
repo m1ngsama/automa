@@ -4,14 +4,16 @@
 
 ### Changed
 
-- The CLI now uses `automa <project> <compose arguments>`. Replace `automa deploy blog` with `automa blog up --wait` and `automa status` with `automa blog ps` for each project.
-- Versioning restarts at 0.0.1 for the new CLI. The [v1.0.0 tag](https://github.com/m1ngsama/automa/tree/v1.0.0) preserves the previous CLI and its seven templates.
+- Versioning restarts at 0.0.1. The [v1.0.0 tag](https://github.com/m1ngsama/automa/tree/v1.0.0) preserves the previous CLI and its seven templates.
+- Build the standalone CLI with `go build .`. Keep each existing Compose project in its own directory next to the executable or set `AUTOMA_ROOT`. Use `automa status <project>` for each project.
+- Use `automa compose <project> <args...>` when the project name matches a command.
 
 ### Removed
 
-- The installer, bundled projects, and configuration wizard are gone. Save your Compose files and local settings before switching. Keep each project's directory name so Compose can find its existing volumes.
+- The old installer, bundled projects and configuration wizard are gone. Save your Compose files and settings before switching. Keep directory names unchanged so Compose can find existing volumes.
 
 ### Added
 
-- Run `automa check` to validate all projects without starting containers.
-- Run `automa` in a terminal to search projects and actions with fzf.
+- Detect package managers, sync catalogs, search offline and list local installation candidates with `automa available`.
+- Preview package commands before installing, updating or removing software. Use `--json` with read commands to integrate with other tools.
+- Search projects and software in the fzf menu. Validate projects with `automa check`, start one with `automa deploy <project>` or pass arguments directly to Compose.

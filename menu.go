@@ -1,0 +1,117 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"slices"
+	"strings"
+
+	"github.com/m1ngsama/automa/internal/catalog"
+	"github.com/m1ngsama/automa/internal/project"
+	"github.com/m1ngsama/automa/internal/provider"
+	"github.com/mattn/go-isatty"
+)
+
+func interactive() bool {
+	terminal := func(f *os.File) bool { return isatty.IsTerminal(f.Fd()) || isatty.IsCygwinTerminal(f.Fd()) }
+	return terminal(os.Stdin) && terminal(os.Stdout)
+}
+
+func choose(ctx context.Context, title string, choices ...string) (string, error) {
+	if len(choices) == 0 {
+		return "", errors.New("no packages yet. Run automa sync")
+	}
+	if _, err := exec.LookPath("fzf"); err != nil {
+		return "", errors.New("install fzf 0.74+ for the menu or use automa --help")
+	}
+	for _, s := range choices {
+		if strings.ContainsAny(s, "\r\n") {
+			return "", fmt.Errorf("invalid menu item %q", s)
+		}
+	}
+	cmd := exec.CommandContext(ctx, "fzf", "--reverse", "--height=50%", "--bind=enter:wait+accept", "--prompt="+title+" > ", "--header=Type to filter, Enter to select, Esc to cancel")
+	cmd.Stdin = strings.NewReader(strings.Join(choices, "\n") + "\n")
+	cmd.Stderr = os.Stderr
+	cmd.Env = append(cmd.Environ(), "FZF_DEFAULT_OPTS=", "FZF_DEFAULT_OPTS_FILE=")
+	data, err := cmd.Output()
+	if err != nil {
+		return "", err
+	}
+	selected := strings.TrimRight(string(data), "\r\n")
+	if !slices.Contains(choices, selected) {
+		return "", errors.New("selection is not in the menu")
+	}
+	return selected, nil
+}
+
+func menu(ctx context.Context) error {
+	category, err := choose(ctx, "automa", "Search packages", "Compose projects", "Sync catalogs", "System information")
+	if err != nil {
+		return err
+	}
+	switch category {
+	case "Sync catalogs":
+		return run(ctx, []string{"sync"})
+	case "System information":
+		return run(ctx, []string{"doctor"})
+	case "Compose projects":
+		return projectMenu(ctx)
+	}
+	path, err := cachePath()
+	if err != nil {
+		return err
+	}
+	db, err := catalog.Open(path)
+	if err != nil {
+		return err
+	}
+	choices, err := db.Choices(ctx)
+	if err = errors.Join(err, db.Close()); err != nil {
+		return err
+	}
+	choice, err := choose(ctx, "Package", choices...)
+	if err != nil {
+		return err
+	}
+	target, _, _ := strings.Cut(choice, "\t")
+	src, _ := splitTarget(target)
+	actions := []string{"info"}
+	if slices.Contains(provider.Available(), src) {
+		actions = append(actions, "plan", "install", "update", "remove")
+	}
+	action, err := choose(ctx, target, actions...)
+	if err != nil {
+		return err
+	}
+	return run(ctx, []string{action, target})
+}
+
+func projectMenu(ctx context.Context) error {
+	root, err := projectsRoot()
+	if err != nil {
+		return err
+	}
+	names, err := project.List(root)
+	if err != nil {
+		return err
+	}
+	if len(names) == 0 {
+		return project.ErrNoProjects
+	}
+	name, err := choose(ctx, "Project", names...)
+	if err != nil {
+		return err
+	}
+	choice, err := choose(ctx, name, "Status", "Services", "Logs", "Start", "Stop")
+	if err != nil {
+		return err
+	}
+	if choice == "Start" {
+		return run(ctx, []string{"deploy", name})
+	}
+	args := map[string][]string{"Status": {"ps"}, "Services": {"config", "--services"}, "Logs": {"logs", "--tail", "50"}, "Stop": {"stop"}}
+	return project.Run(ctx, root, name, args[choice], os.Stdin, os.Stdout, os.Stderr)
+}

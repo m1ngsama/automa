@@ -1,14 +1,75 @@
 # automa
 
-automa runs Docker Compose projects from one directory. Pick a project and an action in the terminal, or pass Compose arguments directly from a script.
+Search software across package managers, preview the native command and run local Docker Compose projects. The CLI works without an AI service or an account. Once you sync the catalogs, search works offline.
 
 ## Get started
 
-Use a POSIX shell and [Docker Compose](https://docs.docker.com/compose/install/). The interactive menu also needs [fzf 0.74.0 or later](https://github.com/junegunn/fzf#installation).
+Build from the repository root with [Go](https://go.dev/dl/) 1.26 or later. The executable embeds the version and SQLite. You can copy it to a directory on your PATH.
 
-Keep `automa` and `VERSION` together. Each project lives in a directory next to them. A fresh checkout has no projects.
+```sh
+go build -trimpath -buildvcs=false -ldflags="-s -w" .
+./automa doctor
+./automa sync
+./automa search ripgrep
+./automa plan ripgrep
+```
 
-For example, create `blog/compose.yaml` with this content to try the CLI locally.
+On Windows, run `./automa.exe`. Run `./automa` in a terminal for a searchable menu with [fzf 0.74.0 or later](https://github.com/junegunn/fzf#installation). Type to filter, press Enter to choose, or press Esc to cancel. Direct commands work without fzf.
+
+## Find software for this machine
+
+`doctor` shows the platform, detected tools and sync times. `sync` refreshes each detected source independently. A failed refresh leaves that source's previous snapshot intact. Set `AUTOMA_CACHE_DIR` to override the per-user cache directory. Sync again after a system upgrade.
+
+| Source | Local manager | What gets indexed |
+| --- | --- | --- |
+| `brew` | Homebrew on macOS or Linux | [Core formulae](https://formulae.brew.sh/docs/api/) and platform variations |
+| `cask` | Homebrew on macOS | [Casks](https://formulae.brew.sh/cask/) and supported platforms |
+| `winget` | WinGet on Windows | IDs, display names and latest versions in the community index |
+| `apt` | APT and dpkg on Linux | Native amd64 or arm64 and architecture-independent packages from `apt-cache dumpavail` |
+| `dnf` | DNF and RPM on Linux | Cached repositories accessible to `dnf repoquery` |
+| `pacman` | Pacman on Linux | Packages in the local sync databases |
+| `flatpak` | Flatpak on Linux | Stable apps on the system-wide Flathub remote |
+
+APT, DNF and Pacman need populated repository caches. Refresh them with the distribution's usual tools. Flatpak may contact Flathub on a cache miss. You can also browse public catalogs on a different OS with `./automa sync brew cask winget`. Entries marked `[catalog only]` have no local manager.
+
+```sh
+./automa available
+./automa search firefox
+./automa search brew:git
+./automa info winget:Mozilla.Firefox
+```
+
+- `available` lists every cached ID with a local manager and no known block. It includes installed packages. The native manager decides whether dependencies, architecture and permissions allow installation.
+- `search` returns up to 30 matches, with package ID prefixes first. Queries of three or more characters also match substrings in IDs and descriptions.
+- `info` shows the version, description, homepage and license when the source provides them. It queries the local manager for installation status where possible.
+
+Use `source:id` to select an exact package. Short names match native IDs. The names `fd`, `firefox`, `fzf`, `git`, `jq` and `ripgrep` also match a small set of known alternatives across sources. When several IDs match, automa lists them and waits for you to run the command with a specific ID.
+
+## Make a change
+
+For example, on Debian with a current APT cache, preview the command before installing a package.
+
+```sh
+./automa plan apt:fd-find
+./automa install apt:fd-find
+./automa plan update apt:fd-find
+./automa update apt:fd-find
+./automa plan remove apt:fd-find
+./automa remove apt:fd-find
+```
+
+`plan` shows the command and installed version. It does not resolve dependencies or pin the version shown in the catalog. The manager may make additional changes. Review its prompts. After a successful command, automa checks whether the package is present or absent and reports the installed version when applicable.
+
+- APT, DNF and Pacman may need `sudo` or `doas`. APT IDs ending in `+` or `-` are excluded because these suffixes can change the requested action.
+- For DNF, use DNF 4 with repoquery or [DNF 5.4.3.0 or later](https://github.com/rpm-software-management/dnf5/blob/main/CHANGELOG.md#5430) for the `--` argument separator.
+- Pacman supports installation and removal. Use a [full system upgrade](https://wiki.archlinux.org/title/System_maintenance#Partial_upgrades_are_unsupported) to update installed packages.
+- Public metadata comes over HTTPS. automa reads the WinGet index without independently verifying its MSIX signature. It passes an exact ID to the [local WinGet client](https://learn.microsoft.com/en-us/windows/package-manager/winget/install) for installation. If WinGet truncates the ID in its status output, automa may be unable to verify the result.
+
+For scripts, prefix `doctor`, `available`, `search`, `info`, `plan` or `list` with `--json`. The plan includes an argument array. Prefix `install`, `update` or `remove` with `--yes` to skip automa's confirmation. Native prompts, license agreements and privilege checks still apply.
+
+## Run a service
+
+Install [Docker Compose](https://docs.docker.com/compose/install/). Put each trusted project in a directory next to the executable, or set `AUTOMA_ROOT` to the parent directory of your projects. The repository ships without service templates. For example, save this as `blog/compose.yaml`.
 
 ```yaml
 services:
@@ -18,34 +79,23 @@ services:
       - "127.0.0.1:8080:80"
 ```
 
-Run these commands from the repository root. Neither command starts a container.
-
 ```sh
 ./automa list
 ./automa check
-```
-
-Run `./automa` in a terminal to open the menu. Type to filter, press Enter to select, or press Esc to cancel. Choose **Services** to see `web`. Choose **Start** to run the example, then open [localhost:8080](http://localhost:8080). Choose **Stop** to stop it.
-
-## Run commands directly
-
-Everything after the project name goes to `docker compose`. Direct commands work without fzf and preserve Compose output and exit codes.
-
-```sh
-./automa blog up --wait
-./automa blog ps
+./automa deploy blog
+./automa status blog
 ./automa blog logs --tail 50
 ./automa blog stop
 ```
 
-`./automa check` asks Compose for the active services in each project. It stops at the first invalid configuration or empty service list. It also fails if there are no projects. Use `./automa blog ps` to check running containers.
+`check` asks Compose for active services in every project. It fails on an empty root, an invalid configuration or a project with no active services. `deploy` checks one project and runs `docker compose up --wait`. The example serves [localhost:8080](http://localhost:8080) until you stop it.
 
-automa runs Compose in the selected directory. It clears inherited `COMPOSE_FILE`, `COMPOSE_PROJECT_NAME`, and `COMPOSE_ENV_FILES` so another project can't redirect the command. Set project-specific options in the project's `.env` or pass them explicitly.
+Pass Compose arguments directly after a project name. Use `./automa compose <project> <args...>` for names that conflict with commands. automa runs Compose in that directory and clears inherited `COMPOSE_FILE`, `COMPOSE_PROJECT_NAME` and `COMPOSE_ENV_FILES`. Set project-specific options in the project's `.env` or pass them explicitly.
 
-## Maintain a project
+[Review projects before running them](https://docs.docker.com/compose/trust-model/). Valid configuration can still mount host files or run privileged containers. Keep credentials, private host details, data and backups out of Git.
 
-Keep credentials, private host details, runtime data, and backups out of Git. Use empty values for secrets in `.env.example`. Document the versions you run, where the service stores data, and how you verified a restore.
+## Verify a build
 
-Run `./tests/cli.sh` to check the CLI against temporary Compose projects. The tests use the Compose plugin without starting Docker Engine or pulling images.
+After building, run `go test ./...`, `go vet ./...` and `./tests/cli.sh`. The full suite needs a POSIX shell and the Docker Compose plugin. It uses temporary projects and a simulated package manager without starting containers or changing installed packages.
 
 [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
