@@ -14,6 +14,8 @@
 
 ### Added
 
+- Export a package list with `automa export`. Add `--portable` for known cross-platform alternatives or `--pick` to select packages with fzf.
+- Check each requirement with `automa diff tools.txt`. Use `--missing` to write a list of packages that the target machine can resolve.
 - Preview a portable package list with `automa plan --file tools.txt`. Run `automa apply tools.txt` to install only missing packages.
 - List installed software and available updates directly from local managers with `automa installed` and `automa updates`.
 - Find active services across trusted projects by name or image with `automa services`. The menu opens the selected service’s project.
