@@ -43,6 +43,8 @@ const usage = `automa  ·  Search software and run local Compose projects
   automa update <package>            Upgrade one installed package
   automa remove <package>            Uninstall one package
 
+  automa catalog [query]             Find service templates or print one by name
+  automa init <service> [project]    Create a local Compose project without starting it
   automa list                        List local Compose projects
   automa services [text]             Search active Compose services and images
   automa check                       Validate all local projects
@@ -53,7 +55,7 @@ const usage = `automa  ·  Search software and run local Compose projects
 
 Use source:id for an exact native package, e.g. brew:ripgrep or winget:Mozilla.Firefox.
 Sources: brew, cask, winget, scoop, apt, dnf, pacman, flatpak.
-Use --json before doctor, available, installed, updates, export, search, info, diff, plan, list or services.
+Use --json before doctor, available, installed, updates, export, search, info, diff, plan, catalog, list or services.
 Prefix install, update, remove or apply with --yes to skip automa's confirmation.
 Use --version to print the version.`
 
@@ -119,7 +121,7 @@ func run(ctx context.Context, args []string) (err error) {
 		return menu(ctx)
 	}
 	cmd, rest := args[0], args[1:]
-	if asJSON && !slices.Contains([]string{"doctor", "available", "installed", "updates", "export", "search", "info", "diff", "plan", "list", "services"}, cmd) {
+	if asJSON && !slices.Contains([]string{"doctor", "available", "installed", "updates", "export", "search", "info", "diff", "plan", "catalog", "list", "services"}, cmd) {
 		return fmt.Errorf("--json is not supported for %q", cmd)
 	}
 	if yes && !slices.Contains([]string{"install", "remove", "update", "apply"}, cmd) {
@@ -132,6 +134,8 @@ func run(ctx context.Context, args []string) (err error) {
 	case "help", "--help", "-h":
 		fmt.Println(usage)
 		return nil
+	case "catalog", "init":
+		return blueprintCommand(ctx, args, asJSON)
 	case "export":
 		return exportProfile(ctx, rest, asJSON)
 	case "installed", "updates":
