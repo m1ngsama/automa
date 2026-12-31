@@ -31,7 +31,8 @@ const usage = `automa  ·  Search software and run local Compose projects
   automa available                   List all local installation candidates
   automa installed [source ...]      List installed packages and versions
   automa updates [source ...]        Show upgrades reported by local managers
-  automa export [--portable] [sources...]  Write a package list
+  automa export [--portable] [--pick] [source ...]
+                                     Write a package list, optionally using fzf
   automa search <text>               Search package names and descriptions offline
   automa info <package>              Inspect metadata and local installation
   automa plan [action] <package>     Preview the native command (default install)

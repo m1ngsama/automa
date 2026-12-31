@@ -15,46 +15,82 @@ import (
 	"github.com/mattn/go-isatty"
 )
 
+func terminal(f *os.File) bool {
+	return isatty.IsTerminal(f.Fd()) || isatty.IsCygwinTerminal(f.Fd())
+}
+
 func interactive() bool {
-	terminal := func(f *os.File) bool { return isatty.IsTerminal(f.Fd()) || isatty.IsCygwinTerminal(f.Fd()) }
 	return terminal(os.Stdin) && terminal(os.Stdout)
 }
 
 func choose(ctx context.Context, title string, choices ...string) (string, error) {
+	chosen, err := pick(ctx, title, choices, false)
+	if err != nil {
+		return "", err
+	}
+	return chosen[0], nil
+}
+
+func pick(ctx context.Context, title string, choices []string, multi bool) ([]string, error) {
 	if len(choices) == 0 {
-		return "", errors.New("no packages yet. Run automa sync")
+		return nil, errors.New("no packages yet. Run automa sync")
 	}
 	if _, err := exec.LookPath("fzf"); err != nil {
-		return "", errors.New("install fzf 0.74+ for the menu or use automa --help")
+		return nil, errors.New("install fzf 0.74+ for the menu or use automa --help")
 	}
 	for _, s := range choices {
 		if strings.ContainsAny(s, "\r\n") {
-			return "", fmt.Errorf("invalid menu item %q", s)
+			return nil, fmt.Errorf("invalid menu item %q", s)
 		}
 	}
-	cmd := exec.CommandContext(ctx, "fzf", "--reverse", "--height=50%", "--bind=enter:wait+accept", "--prompt="+title+" > ", "--header=Type to filter, Enter to select, Esc to cancel")
+	args := []string{"--reverse", "--height=50%", "--bind=enter:wait+accept", "--prompt=" + title + " > "}
+	if multi {
+		args = append(args, "--multi", "--header=Tab to mark packages, Enter to export, Esc to cancel")
+	} else {
+		args = append(args, "--header=Type to filter, Enter to select, Esc to cancel")
+	}
+	cmd := exec.CommandContext(ctx, "fzf", args...)
 	cmd.Stdin = strings.NewReader(strings.Join(choices, "\n") + "\n")
 	cmd.Stderr = os.Stderr
 	cmd.Env = append(cmd.Environ(), "FZF_DEFAULT_OPTS=", "FZF_DEFAULT_OPTS_FILE=")
 	data, err := cmd.Output()
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	selected := strings.TrimRight(string(data), "\r\n")
-	if !slices.Contains(choices, selected) {
-		return "", errors.New("selection is not in the menu")
+	if !multi {
+		if !slices.Contains(choices, selected) {
+			return nil, errors.New("selection is not in the menu")
+		}
+		return []string{selected}, nil
 	}
-	return selected, nil
+	chosen := make(map[string]bool)
+	for line := range strings.SplitSeq(selected, "\n") {
+		chosen[strings.TrimSuffix(line, "\r")] = true
+	}
+	result := make([]string, 0, len(chosen))
+	for _, item := range choices {
+		if chosen[item] {
+			result = append(result, item)
+			delete(chosen, item)
+		}
+	}
+	if len(chosen) != 0 {
+		return nil, errors.New("selection is not in the menu")
+	}
+	return result, nil
 }
 
 func menu(ctx context.Context) error {
-	category, err := choose(ctx, "automa", "Search packages", "Installed packages", "Available updates", "Compose projects", "Search services", "Sync catalogs", "System information")
+	category, err := choose(ctx, "automa", "Search packages", "Installed packages", "Available updates", "Export package list", "Compose projects", "Search services", "Sync catalogs", "System information")
 	if err != nil {
 		return err
 	}
 	switch category {
 	case "Installed packages", "Available updates":
 		return inventoryMenu(ctx, category == "Available updates")
+	case "Export package list":
+		return run(ctx, []string{"export", "--portable", "--pick"})
 	case "Sync catalogs":
 		return run(ctx, []string{"sync"})
 	case "System information":

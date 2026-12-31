@@ -12,9 +12,20 @@ import (
 )
 
 func exportProfile(ctx context.Context, args []string, asJSON bool) error {
-	expand := len(args) > 0 && args[0] == "--portable"
-	if expand {
+	var expand, selectItems bool
+	for len(args) > 0 && strings.HasPrefix(args[0], "-") {
+		switch args[0] {
+		case "--portable":
+			expand = true
+		case "--pick":
+			selectItems = true
+		default:
+			return errors.New("usage: automa export [--portable] [--pick] [source ...]")
+		}
 		args = args[1:]
+	}
+	if selectItems && !terminal(os.Stdin) {
+		return errors.New("export --pick requires a terminal on standard input")
 	}
 	keys, err := querySources(ctx, args, func(ctx context.Context, src string) ([]string, error) {
 		ids, err := provider.Explicit(ctx, src)
@@ -41,6 +52,12 @@ func exportProfile(ctx context.Context, args []string, asJSON bool) error {
 	}
 	if len(lines) == 0 {
 		return errors.New("no packages to export")
+	}
+	if selectItems {
+		lines, err = pick(ctx, "Export", lines, true)
+		if err != nil {
+			return err
+		}
 	}
 	return writeProfileLines(lines, asJSON)
 }
