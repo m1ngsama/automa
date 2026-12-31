@@ -7,6 +7,9 @@ on:
       - go.sum
       - VERSION
       - tests/**
+      - scripts/**
+      - Formula/**
+      - LICENSE
       - .github/workflows/ci.yml
   pull_request:
     paths: *inputs
@@ -62,3 +65,10 @@ jobs:
           ./automa --json diff --missing "$RUNNER_TEMP/tools.txt" | jq -e '. == []'
       - if: runner.os != 'Linux'
         run: go test . ./internal/catalog ./internal/provider ./internal/source
+      - name: Package all targets and test the installer
+        if: runner.os == 'Linux'
+        run: |
+          ./scripts/package.sh "$RUNNER_TEMP/dist"
+          ./tests/distribution.sh "$RUNNER_TEMP/dist/assets"
+          ruby -c "$RUNNER_TEMP/dist/automa.rb"
+          ruby -c Formula/automa.rb

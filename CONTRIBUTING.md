@@ -37,6 +37,25 @@ The shell tests use a simulated package manager and temporary Compose projects.
 They don't install software or start containers.
 See [CI](.github/workflows/ci.yml) for the platform matrix and read-only APT checks.
 
+## Build the release archives
+
+On macOS or Linux, use Bash, Go, zip, unzip, shasum and jq.
+Run these commands from the repository root with a new output directory.
+
+```sh
+out=$(mktemp -d)/dist
+./scripts/package.sh "$out"
+./tests/distribution.sh "$out/assets"
+```
+
+The script reads `VERSION` and builds six ZIPs without cgo. The test checks the Scoop manifest
+and runs the installer against the local archives in a temporary home directory.
+
+For a release, copy `$out/automa.rb` to `Formula/automa.rb` and review the URLs and checksums.
+Attach the files in `$out/assets` from that same build to the matching `v<VERSION>` release.
+Mark it as Latest so the installer and Scoop links resolve to the new version.
+Keep the previous formula in place between releases.
+
 ## Where to make a change
 
 | Task | Start here |
