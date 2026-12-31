@@ -35,7 +35,7 @@ jobs:
           go-version: '1.27.x'
       - run: go mod verify
       - run: go vet ./...
-      - run: CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" .
+      - run: CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" .
       - run: |
           ./automa --version
           ./automa --json doctor
@@ -45,5 +45,10 @@ jobs:
           ./tests/cli.sh
           ./automa sync apt
           ./automa info apt:apt
+          ./automa --json installed apt | jq -e 'any(.[]; .id == "apt")'
+          ./automa --json updates apt | jq -e 'type == "array"'
+          printf '%s\n' 'apt:apt' 'apt:apt' > "$RUNNER_TEMP/tools.txt"
+          ./automa --json plan --file "$RUNNER_TEMP/tools.txt" |
+            jq -e 'length == 1 and .[0].action == "skip" and .[0].source == "apt"'
       - if: runner.os != 'Linux'
         run: go test . ./internal/catalog ./internal/provider ./internal/source
