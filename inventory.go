@@ -15,6 +15,22 @@ import (
 )
 
 func inventory(ctx context.Context, requested []string, updates bool) ([]provider.Entry, error) {
+	return querySources(ctx, requested, func(ctx context.Context, src string) ([]provider.Entry, error) {
+		group, err := provider.Inventory(ctx, src, updates)
+		if err != nil {
+			return nil, err
+		}
+		slices.SortFunc(group, func(a, b provider.Entry) int {
+			if c := strings.Compare(a.ID, b.ID); c != 0 {
+				return c
+			}
+			return strings.Compare(a.Version, b.Version)
+		})
+		return group, nil
+	})
+}
+
+func querySources[T any](ctx context.Context, requested []string, query func(context.Context, string) ([]T, error)) ([]T, error) {
 	local := provider.Available()
 	if len(local) == 0 {
 		return nil, errors.New("no supported package manager detected. Run automa doctor")
@@ -27,7 +43,7 @@ func inventory(ctx context.Context, requested []string, updates bool) ([]provide
 
 	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
-	entries := make([][]provider.Entry, len(local))
+	entries := make([][]T, len(local))
 	problems := make([]error, len(local))
 	var wg sync.WaitGroup
 	for i, src := range local {
@@ -35,17 +51,11 @@ func inventory(ctx context.Context, requested []string, updates bool) ([]provide
 			continue
 		}
 		wg.Go(func() {
-			group, err := provider.Inventory(ctx, src, updates)
+			group, err := query(ctx, src)
 			if err != nil {
 				problems[i] = fmt.Errorf("%s: %w", src, err)
 				return
 			}
-			slices.SortFunc(group, func(a, b provider.Entry) int {
-				if c := strings.Compare(a.ID, b.ID); c != 0 {
-					return c
-				}
-				return strings.Compare(a.Version, b.Version)
-			})
 			entries[i] = group
 		})
 	}
@@ -53,7 +63,7 @@ func inventory(ctx context.Context, requested []string, updates bool) ([]provide
 	if err := errors.Join(problems...); err != nil {
 		return nil, err
 	}
-	result := []provider.Entry{}
+	result := []T{}
 	for _, group := range entries {
 		result = append(result, group...)
 	}

@@ -1,0 +1,36 @@
+package main
+
+// Each group identifies one application and at most one package per source.
+// Keep alternate release channels and builds in search aliases only.
+var portable = map[string][]string{
+	"age":        {"brew:age", "apt:age", "dnf:age", "pacman:age", "winget:FiloSottile.age"},
+	"aria2":      {"brew:aria2", "apt:aria2", "dnf:aria2", "pacman:aria2", "winget:aria2.aria2"},
+	"audacity":   {"cask:audacity", "apt:audacity", "dnf:audacity", "pacman:audacity", "winget:Audacity.Audacity", "flatpak:org.audacityteam.Audacity"},
+	"bat":        {"brew:bat", "apt:bat", "dnf:bat", "pacman:bat", "winget:sharkdp.bat"},
+	"blender":    {"cask:blender", "apt:blender", "dnf:blender", "pacman:blender", "winget:BlenderFoundation.Blender", "flatpak:org.blender.Blender"},
+	"calibre":    {"cask:calibre", "apt:calibre", "dnf:calibre", "pacman:calibre", "winget:calibre.calibre", "flatpak:com.calibre_ebook.calibre"},
+	"cmake":      {"brew:cmake", "apt:cmake", "dnf:cmake", "pacman:cmake", "winget:Kitware.CMake"},
+	"eza":        {"brew:eza", "apt:eza", "dnf:eza", "pacman:eza", "winget:eza-community.eza"},
+	"fastfetch":  {"brew:fastfetch", "apt:fastfetch", "dnf:fastfetch", "pacman:fastfetch", "winget:Fastfetch-cli.Fastfetch"},
+	"fd":         {"brew:fd", "apt:fd-find", "dnf:fd-find", "pacman:fd", "winget:sharkdp.fd"},
+	"firefox":    {"cask:firefox", "dnf:firefox", "pacman:firefox", "winget:Mozilla.Firefox", "flatpak:org.mozilla.firefox"},
+	"fzf":        {"brew:fzf", "apt:fzf", "dnf:fzf", "pacman:fzf", "winget:junegunn.fzf"},
+	"gh":         {"brew:gh", "apt:gh", "dnf:gh", "pacman:github-cli", "winget:GitHub.cli"},
+	"git":        {"brew:git", "apt:git", "dnf:git", "pacman:git", "winget:Git.Git"},
+	"hyperfine":  {"brew:hyperfine", "apt:hyperfine", "dnf:hyperfine", "pacman:hyperfine", "winget:sharkdp.hyperfine"},
+	"inkscape":   {"cask:inkscape", "apt:inkscape", "dnf:inkscape", "pacman:inkscape", "winget:Inkscape.Inkscape", "flatpak:org.inkscape.Inkscape"},
+	"jq":         {"brew:jq", "apt:jq", "dnf:jq", "pacman:jq", "winget:jqlang.jq"},
+	"just":       {"brew:just", "apt:just", "dnf:just", "pacman:just", "winget:Casey.Just"},
+	"kdenlive":   {"cask:kdenlive", "apt:kdenlive", "dnf:kdenlive", "pacman:kdenlive", "winget:KDE.Kdenlive", "flatpak:org.kde.kdenlive"},
+	"krita":      {"cask:krita", "apt:krita", "dnf:krita", "pacman:krita", "winget:KDE.Krita", "flatpak:org.kde.krita"},
+	"lazygit":    {"brew:lazygit", "apt:lazygit", "dnf:lazygit", "pacman:lazygit", "winget:JesseDuffield.lazygit"},
+	"micro":      {"brew:micro", "apt:micro", "dnf:micro", "pacman:micro", "winget:zyedidia.micro"},
+	"neovim":     {"brew:neovim", "apt:neovim", "dnf:neovim", "pacman:neovim", "winget:Neovim.Neovim"},
+	"obs-studio": {"cask:obs", "apt:obs-studio", "dnf:obs-studio", "pacman:obs-studio", "winget:OBSProject.OBSStudio", "flatpak:com.obsproject.Studio"},
+	"rclone":     {"brew:rclone", "apt:rclone", "dnf:rclone", "pacman:rclone", "winget:Rclone.Rclone"},
+	"restic":     {"brew:restic", "apt:restic", "dnf:restic", "pacman:restic", "winget:restic.restic"},
+	"ripgrep":    {"brew:ripgrep", "apt:ripgrep", "dnf:ripgrep", "pacman:ripgrep", "winget:BurntSushi.ripgrep.MSVC"},
+	"shellcheck": {"brew:shellcheck", "apt:shellcheck", "dnf:ShellCheck", "pacman:shellcheck", "winget:koalaman.shellcheck"},
+	"vlc":        {"cask:vlc", "apt:vlc", "dnf:vlc", "pacman:vlc", "winget:VideoLAN.VLC", "flatpak:org.videolan.VLC"},
+	"zoxide":     {"brew:zoxide", "apt:zoxide", "dnf:zoxide", "pacman:zoxide", "winget:ajeetdsouza.zoxide"},
+}

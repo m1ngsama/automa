@@ -24,29 +24,48 @@ func splitTarget(text string) (string, string) {
 	return "", text
 }
 
-// Aliases add candidates. They never override an exact match or a qualified ID.
-var aliases = map[string][]string{
-	"fd":      {"apt:fd-find", "winget:sharkdp.fd"},
-	"firefox": {"apt:firefox-esr", "winget:Mozilla.Firefox"},
-	"ripgrep": {"winget:BurntSushi.ripgrep.MSVC", "winget:BurntSushi.ripgrep.GNU"},
-	"git":     {"winget:Git.Git"},
-	"jq":      {"winget:jqlang.jq"},
-	"fzf":     {"winget:junegunn.fzf"},
-}
+var aliases = func() map[string][]string {
+	names := map[string][]string{
+		"firefox": {"apt:firefox-esr"},
+		"ripgrep": {"winget:BurntSushi.ripgrep.GNU"},
+	}
+	for name, group := range portable {
+		for _, target := range group {
+			if _, id := splitTarget(target); !strings.EqualFold(id, name) {
+				names[name] = append(names[name], target)
+			}
+		}
+	}
+	return names
+}()
 
 func lookup(ctx context.Context, db *catalog.Catalog, target string) ([]provider.Package, error) {
 	src, id := splitTarget(target)
-	matches, err := db.Exact(ctx, src, id)
-	if err != nil || src != "" {
-		return matches, err
+	other := aliases[strings.ToLower(id)]
+	if src != "" || len(other) == 0 {
+		return db.Exact(ctx, src, id)
 	}
-	for _, name := range aliases[strings.ToLower(id)] {
-		source, native := splitTarget(name)
-		alias, err := db.Exact(ctx, source, native)
-		if err != nil {
-			return nil, err
+	ids := []string{id}
+	wanted := make(map[string]bool, len(other))
+	for _, name := range other {
+		_, native := splitTarget(name)
+		ids = append(ids, native)
+		wanted[strings.ToLower(name)] = true
+	}
+	rows, err := db.Named(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	matches := make([]provider.Package, 0, len(rows))
+	for _, p := range rows {
+		if strings.EqualFold(p.ID, id) {
+			matches = append(matches, p)
 		}
-		matches = append(matches, alias...)
+	}
+	for _, p := range rows {
+		if wanted[strings.ToLower(key(p))] {
+			matches = append(matches, p)
+		}
 	}
 	return matches, nil
 }

@@ -31,6 +31,7 @@ const usage = `automa  ·  Search software and run local Compose projects
   automa available                   List all local installation candidates
   automa installed [source ...]      List installed packages and versions
   automa updates [source ...]        Show upgrades reported by local managers
+  automa export [--portable] [source ...]  Write a package list for another machine
   automa search <text>               Search package names and descriptions offline
   automa info <package>              Inspect metadata and local installation
   automa plan [action] <package>     Preview the native command (default install)
@@ -50,7 +51,7 @@ const usage = `automa  ·  Search software and run local Compose projects
 
 Use source:id for an exact native package, e.g. brew:ripgrep or winget:Mozilla.Firefox.
 Sources: brew, cask, winget, apt, dnf, pacman, flatpak.
-Use --json before doctor, available, installed, updates, search, info, plan, list or services.
+Use --json before doctor, available, installed, updates, export, search, info, plan, list or services.
 Prefix install, update, remove or apply with --yes to skip automa's confirmation.
 Use --version to print the version.`
 
@@ -113,7 +114,7 @@ func run(ctx context.Context, args []string) (err error) {
 		return menu(ctx)
 	}
 	cmd, rest := args[0], args[1:]
-	if asJSON && !slices.Contains([]string{"doctor", "available", "installed", "updates", "search", "info", "plan", "list", "services"}, cmd) {
+	if asJSON && !slices.Contains([]string{"doctor", "available", "installed", "updates", "export", "search", "info", "plan", "list", "services"}, cmd) {
 		return fmt.Errorf("--json is not supported for %q", cmd)
 	}
 	if yes && !slices.Contains([]string{"install", "remove", "update", "apply"}, cmd) {
@@ -126,6 +127,8 @@ func run(ctx context.Context, args []string) (err error) {
 	case "help", "--help", "-h":
 		fmt.Println(usage)
 		return nil
+	case "export":
+		return exportProfile(ctx, rest, asJSON)
 	case "installed", "updates":
 		return showInventory(ctx, rest, cmd == "updates", asJSON)
 	case "apply", "sync", "doctor", "available", "search", "info", "plan", "install", "remove", "update":
