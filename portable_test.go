@@ -61,3 +61,53 @@ func TestPortableVariantsStayDistinct(t *testing.T) {
 		t.Fatalf("expected only the MSVC build of ripgrep on Windows: %v", ripgrep)
 	}
 }
+
+func TestPortableExportSeparatesYAMLProcessors(t *testing.T) {
+	lines, warnings := exportLines([]string{"apt:yq", "pacman:go-yq", "brew:yq"}, true)
+	want := []string{
+		"apt:yq | pacman:yq",
+		"brew:yq | dnf:yq | pacman:go-yq | winget:MikeFarah.yq | scoop:main/yq",
+	}
+	if len(warnings) != 0 || !slices.Equal(lines, want) {
+		t.Fatalf("expected separate kislyuk and Mike Farah yq packages %q, got %q, %v", want, lines, warnings)
+	}
+}
+
+func TestPortableScoopBucket(t *testing.T) {
+	lines, warnings := exportLines([]string{"scoop:main/fd", "scoop:custom/fd"}, true)
+	if len(warnings) != 0 || len(lines) != 2 || lines[0] != "scoop:custom/fd" ||
+		!strings.HasPrefix(lines[1], "scoop:main/fd | brew:fd | apt:fd-find") {
+		t.Fatalf("expected only the main bucket to expand fd, got %q, %v", lines, warnings)
+	}
+}
+
+func TestPortableExportKeepsDesktopVariantsSeparate(t *testing.T) {
+	lines, warnings := exportLines([]string{
+		"winget:Microsoft.VisualStudioCode", "winget:Microsoft.VisualStudioCode.Insiders",
+		"winget:Microsoft.VisualStudioCode.CLI", "flatpak:com.visualstudio.code-oss",
+	}, true)
+	want := []string{
+		"flatpak:com.visualstudio.code-oss",
+		"winget:Microsoft.VisualStudioCode | cask:visual-studio-code | flatpak:com.visualstudio.code",
+		"winget:Microsoft.VisualStudioCode.CLI",
+		"winget:Microsoft.VisualStudioCode.Insiders",
+	}
+	if len(warnings) != 0 || !slices.Equal(lines, want) {
+		t.Fatalf("expected only stable VS Code to expand to %q, got %q, %v", want, lines, warnings)
+	}
+}
+
+func TestPortableNinjaOnDebian(t *testing.T) {
+	lines, warnings := exportLines([]string{"winget:Ninja-build.Ninja"}, true)
+	if len(warnings) != 0 || len(lines) != 1 {
+		t.Fatalf("exported Ninja as %q, %v", lines, warnings)
+	}
+	reqs, err := readProfile(strings.NewReader(lines[0]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	local, _ := localRequirements(reqs, []string{"apt"})
+	if !slices.Equal(local[0].names, []string{"apt:ninja-build"}) {
+		t.Fatalf("expected apt:ninja-build from %q, got %q", lines, local[0].names)
+	}
+}
