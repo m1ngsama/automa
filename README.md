@@ -19,27 +19,20 @@
   <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
-The `fd` file finder has different names in Homebrew, APT and WinGet. One line in an automa list covers all three.
-
-```text
-brew:fd | apt:fd-find | winget:sharkdp.fd
-```
-
-automa checks what's installed, previews the native command and asks before installing missing tools.
-Search works offline after a sync. You can use the CLI without an account or an AI service.
-
 ## Install
 
-Choose one method. The binaries include SQLite and run without Go.
-
-### Homebrew on macOS and Linux
+### macOS and Linux
 
 ```sh
-brew tap m1ngsama/automa https://github.com/m1ngsama/automa.git
-brew install m1ngsama/automa/automa
+curl -fsSL https://github.com/m1ngsama/automa/releases/latest/download/install.sh | sh
 ```
 
-Use the full name to select this project. To upgrade, run `brew upgrade m1ngsama/automa/automa`.
+The [installer](scripts/install.sh.in) downloads the latest ZIP for your machine, verifies its SHA-256
+and installs `automa` in `~/.local/bin`. You need curl, unzip and either sha256sum or shasum.
+Follow the printed PATH instructions if needed, then run `automa doctor`. You can install without sudo or Go.
+
+To upgrade, move the old executable aside and run the command again. The installer leaves existing files in place.
+In Bash or Zsh scripts, run `set -o pipefail` first so the pipeline reports download failures.
 
 ### Scoop on Windows
 
@@ -49,17 +42,14 @@ scoop install https://github.com/m1ngsama/automa/releases/latest/download/automa
 
 To upgrade, run `scoop update automa`.
 
-### macOS and Linux without Homebrew
-
-The [installer](scripts/install.sh.in) needs curl, unzip and either sha256sum or shasum.
-It selects your architecture, verifies the ZIP and installs to `~/.local/bin/automa` without sudo.
+### Homebrew on macOS and Linux
 
 ```sh
-installer=$(curl -qfsSL --proto '=https' https://github.com/m1ngsama/automa/releases/latest/download/install.sh) && sh -c "$installer"
+brew tap m1ngsama/automa https://github.com/m1ngsama/automa.git
+brew install m1ngsama/automa/automa
 ```
 
-Follow the printed PATH instructions if needed. The installer leaves existing files in place.
-To upgrade, move the old executable aside and run the command again.
+Use the full name to select this project. To upgrade, run `brew upgrade m1ngsama/automa/automa`.
 
 ### Manual download
 
@@ -73,6 +63,7 @@ To build from source, follow the [Go build instructions](CONTRIBUTING.md#build-a
 
 ## Quick start
 
+Search works offline after a sync. You can use the CLI without an account or an AI service.
 Check the version and see which package managers automa found.
 
 ```sh
@@ -108,6 +99,12 @@ and run `automa`. Direct commands work without fzf except for `export --pick`.
 
 ## Move your tools
 
+The `fd` file finder has different names in Homebrew, APT and WinGet. One line in an automa list covers all three.
+
+```text
+brew:fd | apt:fd-find | winget:sharkdp.fd
+```
+
 On the original machine, export a list to a new file. Add `--pick` to choose a subset with Tab and Enter.
 
 ```sh
@@ -132,7 +129,7 @@ automa diff tools.txt
 | `unavailable` | Check the manager, sync the source or add a local alternative. |
 | `ambiguous` | Replace the short name with a specific `source:id`. |
 
-When every line resolves, preview the plan. Run `apply` to confirm and install the missing packages.
+When every line resolves, preview the native commands. Run `apply` to confirm and install the missing packages.
 
 ```sh
 automa plan --file tools.txt
