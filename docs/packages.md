@@ -4,8 +4,8 @@
 
 ## Choose a source
 
-`./automa doctor` shows detected managers, the catalog path and the last sync for each source.
-`./automa sync` refreshes detected sources. To refresh just one, pass its name.
+`automa doctor` shows detected managers, the catalog path and the last sync for each source.
+`automa sync` refreshes detected sources. To refresh just one, pass its name.
 
 | Source | Local manager | Catalog |
 | --- | --- | --- |
@@ -25,18 +25,18 @@ Public Homebrew and WinGet catalogs can be searched from other operating systems
 Sync foreign sources explicitly. A result marked `[catalog only]` has no local manager.
 
 ```sh
-./automa sync brew cask winget
-./automa search firefox
-./automa info winget:Mozilla.Firefox
+automa sync brew cask winget
+automa search firefox
+automa info winget:Mozilla.Firefox
 ```
 
 ## Find software
 
-- `./automa available` lists cached IDs with a local manager and no known block, including installed packages.
-- `./automa search brew:git` limits a search to one source.
+- `automa available` lists cached IDs with a local manager and no known block, including installed packages.
+- `automa search brew:git` limits a search to one source.
   Results include up to 30 matches. Exact names and known alternatives can appear before ID prefixes.
   Queries of at least three characters also match parts of IDs and descriptions.
-- `./automa info brew:git` shows the metadata the source provides and checks the installed version where possible.
+- `automa info brew:git` shows the metadata the source provides and checks the installed version where possible.
 
 A short name can match several native IDs. For example, `gh` also matches `pacman:github-cli`.
 Use an exact `source:id` to choose between candidates, such as the MSVC and GNU builds of ripgrep on WinGet.
@@ -49,9 +49,9 @@ Omit the source names to query all detected managers. If any query fails, automa
 To isolate a problem, query one source at a time.
 
 ```sh
-./automa installed
-./automa updates
-./automa --json installed brew cask
+automa installed
+automa updates
+automa --json installed brew cask
 ```
 
 Managers may contact their repositories. APT may report held packages.
@@ -60,13 +60,13 @@ RPM can list multiple installed versions. A Flatpak update can change the commit
 On Debian, preview each operation on `fd-find` with these commands.
 
 ```sh
-./automa plan apt:fd-find
-./automa plan update apt:fd-find
-./automa plan remove apt:fd-find
+automa plan apt:fd-find
+automa plan update apt:fd-find
+automa plan remove apt:fd-find
 ```
 
 Update and removal previews require an installed package.
-To proceed, use `./automa install apt:fd-find`, `./automa update apt:fd-find` or `./automa remove apt:fd-find`.
+To proceed, use `automa install apt:fd-find`, `automa update apt:fd-find` or `automa remove apt:fd-find`.
 A plan previews the command. It does not pin a version or resolve dependencies.
 Review the native prompt for dependencies, permissions and version changes.
 After a successful command, automa checks whether the package is present or absent.
@@ -85,8 +85,8 @@ After a successful command, automa checks whether the package is present or abse
 
 ## Portable lists
 
-`./automa export` writes native IDs from all detected managers.
-For a subset, specify sources such as `./automa export brew cask`.
+`automa export` writes native IDs from all detected managers.
+For a subset, specify sources such as `automa export brew cask`.
 Add `--portable` before the source names to include [known alternatives](../portable.go), with the original ID first.
 Unmapped packages keep their native IDs. Unsupported IDs such as third-party Homebrew taps produce warnings on standard error.
 
@@ -120,7 +120,7 @@ automa won't retry a failed install through a different manager.
 uses UTF-16LE for output redirection. Use Command Prompt for the redirection to preserve the CLI's UTF-8 output.
 
 ```powershell
-cmd /c ".\automa.exe export --portable > tools.txt"
+cmd /c "automa export --portable > tools.txt"
 ```
 
 [PowerShell 7.4 and later](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_redirection#redirecting-output-from-native-commands)
@@ -132,15 +132,15 @@ When some lines need attention, extract the missing packages that have a clear l
 This POSIX shell example previews the subset and handles an empty result.
 
 ```sh
-./automa diff --missing tools.txt > missing.txt &&
+automa diff --missing tools.txt > missing.txt &&
 if [ -s missing.txt ]; then
-  ./automa plan --file missing.txt
+  automa plan --file missing.txt
 fi
 ```
 
 Check standard error for skipped lines. An empty result can mean that all remaining lines need manual attention.
-To install a nonempty subset after review, run `./automa apply missing.txt`.
-Then check the original list again with `./automa diff tools.txt`.
+To install a nonempty subset after review, run `automa apply missing.txt`.
+Then check the original list again with `automa diff tools.txt`.
 
 ## Scripting
 
@@ -152,7 +152,7 @@ Handle both successful comparison outcomes when running with `set -e`.
 
 ```sh
 result=0
-./automa --json diff tools.txt > comparison.json || result=$?
+automa --json diff tools.txt > comparison.json || result=$?
 case "$result" in
   0) echo "All requirements satisfied" ;;
   2) echo "Review comparison.json" ;;
@@ -166,6 +166,6 @@ Native prompts, license agreements and privilege checks still apply.
 
 ## Troubleshooting
 
-- If the search is empty, check the source and its last sync time with `./automa doctor`. Sync the named source explicitly.
-- If no local manager is detected, browse a public catalog with `./automa sync brew`. Installation still requires an appropriate manager.
+- If the search is empty, check the source and its last sync time with `automa doctor`. Sync the named source explicitly.
+- If no local manager is detected, browse a public catalog with `automa sync brew`. Installation still requires an appropriate manager.
 - If the cache is unreadable, set `AUTOMA_CACHE_DIR` to a new writable directory, then sync again. This leaves the previous database intact.

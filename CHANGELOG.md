@@ -1,11 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.0.1 - 2026-12-31
 
 ### Changed
 
 - Versioning restarts at 0.0.1. The [v1.0.0 tag](https://github.com/m1ngsama/automa/tree/v1.0.0) preserves the previous CLI and its seven templates.
-- Build the standalone CLI with `go build .`. Keep each existing Compose project in its own directory next to the executable or set `AUTOMA_ROOT`. Use `automa status <project>` for each project.
+- Set `AUTOMA_ROOT` to the directory containing your Compose projects. Without it, automa looks next to the executable. Use `automa status <project>` for each project.
 - Use `automa compose <project> <args...>` when the project name matches a command.
 
 ### Removed
@@ -14,6 +14,7 @@
 
 ### Added
 
+- Install with Homebrew, Scoop or the macOS and Linux installer. Release ZIPs cover macOS, Linux and Windows on x64 and ARM64.
 - Export a package list with `automa export`. Add `--portable` for known cross-platform alternatives or `--pick` to select packages with fzf.
 - Check each requirement with `automa diff tools.txt`. Use `--missing` to write a list of packages that the target machine can resolve.
 - Preview a portable package list with `automa plan --file tools.txt`. Run `automa apply tools.txt` to install only missing packages.
