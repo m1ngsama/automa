@@ -64,11 +64,27 @@ jobs:
           jq -e 'map(.status) == ["installed", "installed", "unavailable"]' "$RUNNER_TEMP/diff.json"
           ./automa --json diff --missing "$RUNNER_TEMP/tools.txt" | jq -e '. == []'
       - if: runner.os != 'Linux'
-        run: go test . ./internal/catalog ./internal/provider ./internal/source
+        run: go test . ./internal/catalog ./internal/provider ./internal/source ./internal/update
+      - name: Check startup, memory and catalog performance
+        if: runner.os == 'Linux'
+        run: python3 tests/performance.py
+      - name: Install, upgrade and remove a package in disposable Debian
+        if: runner.os == 'Linux'
+        run: ./tests/apt.sh ./automa
+      - name: Deploy a service from the catalog
+        if: runner.os == 'Linux'
+        run: |
+          export AUTOMA_ROOT="$RUNNER_TEMP/projects"
+          ./automa catalog nginx > "$RUNNER_TEMP/preview"
+          ./automa init nginx web
+          cmp "$RUNNER_TEMP/preview" "$AUTOMA_ROOT/web/compose.yaml"
+          trap './automa compose web down' EXIT
+          ./automa check
+          ./automa deploy web
+          curl --fail --silent --show-error --retry 4 --retry-connrefused http://127.0.0.1:8080/ | grep 'Welcome to nginx!'
       - name: Package all targets and test the installer
         if: runner.os == 'Linux'
         run: |
-          ./scripts/package.sh "$RUNNER_TEMP/dist"
-          ./tests/distribution.sh "$RUNNER_TEMP/dist/assets"
+          ./scripts/release.sh "$RUNNER_TEMP/dist"
           ruby -c "$RUNNER_TEMP/dist/automa.rb"
           ruby -c Formula/automa.rb
