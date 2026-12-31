@@ -3,6 +3,7 @@ package catalog
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -188,6 +189,15 @@ func (c *Catalog) Snapshots(ctx context.Context) ([]Snapshot, error) {
 
 func (c *Catalog) Exact(ctx context.Context, src, id string) ([]provider.Package, error) {
 	return c.query(ctx, `SELECT * FROM packages WHERE id=?1 AND (?2='' OR source=?2) ORDER BY source`, id, src)
+}
+
+// Named looks up a set of native IDs across sources in one indexed query.
+func (c *Catalog) Named(ctx context.Context, ids []string) ([]provider.Package, error) {
+	data, err := json.Marshal(ids)
+	if err != nil {
+		return nil, err
+	}
+	return c.query(ctx, `SELECT * FROM packages WHERE id IN (SELECT value FROM json_each(?)) ORDER BY id,source`, string(data))
 }
 
 func (c *Catalog) Search(ctx context.Context, src, term string, limit int) ([]provider.Package, error) {

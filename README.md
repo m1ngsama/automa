@@ -43,7 +43,7 @@ APT, DNF and Pacman need populated repository caches. Refresh them with the dist
 - `search` returns up to 30 matches, with package ID prefixes first. Queries of three or more characters also match substrings in IDs and descriptions.
 - `info` shows the version, description, homepage and license when the source provides them. It queries the local manager for installation status where possible.
 
-Use `source:id` to select an exact package. Short names match native IDs. The names `fd`, `firefox`, `fzf`, `git`, `jq` and `ripgrep` also match a small set of known alternatives across sources. When several IDs match, automa lists them and waits for you to run the command with a specific ID.
+Use `source:id` to select an exact package. Short names match native IDs. The names `fd`, `firefox`, `fzf`, `git`, `jq` and `ripgrep` also match a small set of known alternatives across sources. For installation, automa excludes foreign managers and known incompatibilities. If several choices remain, specify an exact ID.
 
 ## Inspect installed software
 
@@ -59,6 +59,29 @@ Both commands query local managers directly, even before the first sync. Omit th
 `updates` lists what the managers report. APT may include held packages. RPM can have several installed versions of one package. Flatpak may report a new commit with the same display version. Check the native prompt before making changes.
 
 On Windows, `installed` uses [WinGet export](https://learn.microsoft.com/en-us/windows/package-manager/winget/export) and covers packages associated with the winget source. `updates` needs the [Microsoft.WinGet.Client PowerShell module](https://github.com/microsoft/winget-cli/blob/master/src/PowerShell/Help/Microsoft.WinGet.Client/Get-WinGetPackage.md) to read structured update information. Managers may contact their repositories. Neither command upgrades packages.
+
+## Set up another machine
+
+Save a list such as the following in `tools.txt`. Use one package per line. Where the name varies across systems, list exact alternatives in order of preference.
+
+```text
+# Command-line tools
+git
+fzf
+brew:fd | apt:fd-find | dnf:fd-find | pacman:fd | winget:sharkdp.fd
+brew:ripgrep | apt:ripgrep | dnf:ripgrep | pacman:ripgrep | winget:BurntSushi.ripgrep.MSVC
+```
+
+```sh
+./automa sync
+./automa plan --file tools.txt
+./automa --json plan --file tools.txt
+./automa apply tools.txt
+```
+
+A line is satisfied if any matching alternative is installed. Otherwise automa selects the first compatible alternative in the local catalog. A short name must resolve unambiguously for installation. Blank lines and lines beginning with `#` are ignored. The file contains package IDs only and is never run as a script.
+
+`apply` builds a fresh plan, checks the whole list and asks once before installing missing packages. It removes duplicate requests and checks again before each install in case a dependency satisfied another line. It stops on failure without trying a different source or rolling back earlier changes. Fix the problem and rerun the same list. Native managers can still change dependencies and ask for confirmation.
 
 ## Make a change
 
@@ -80,7 +103,7 @@ For example, on Debian with a current APT cache, preview the command before inst
 - Pacman supports installation and removal. Use a [full system upgrade](https://wiki.archlinux.org/title/System_maintenance#Partial_upgrades_are_unsupported) to update installed packages.
 - Public metadata comes over HTTPS. automa reads the WinGet index without independently verifying its MSIX signature. It passes an exact ID to the [local WinGet client](https://learn.microsoft.com/en-us/windows/package-manager/winget/install) for installation. If WinGet truncates the ID in its status output, automa may be unable to verify the result.
 
-For scripts, prefix `doctor`, `available`, `installed`, `updates`, `search`, `info`, `plan`, `list` or `services` with `--json`. The plan includes an argument array. Prefix `install`, `update` or `remove` with `--yes` to skip automa's confirmation. Native prompts, license agreements and privilege checks still apply.
+For scripts, prefix `doctor`, `available`, `installed`, `updates`, `search`, `info`, `plan`, `list` or `services` with `--json`. The plan includes an argument array. Prefix `install`, `update`, `remove` or `apply` with `--yes` to skip automa's confirmation. Native prompts, license agreements and privilege checks still apply.
 
 ## Run a service
 

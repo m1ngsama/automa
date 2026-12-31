@@ -14,6 +14,7 @@
 
 ### Added
 
+- Preview a portable package list with `automa plan --file tools.txt`. Run `automa apply tools.txt` to install only missing packages.
 - List installed software and available updates directly from local managers with `automa installed` and `automa updates`.
 - Find active services across trusted projects by name or image with `automa services`. The menu opens the selected service’s project.
 - Detect package managers, sync catalogs, search offline and list local installation candidates with `automa available`.

@@ -1,0 +1,265 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"slices"
+	"strings"
+	"time"
+	"unicode"
+
+	"github.com/m1ngsama/automa/internal/catalog"
+	"github.com/m1ngsama/automa/internal/provider"
+)
+
+type requirement struct {
+	line    int
+	names   []string
+	ordered bool
+}
+
+type step struct {
+	Line   int    `json:"line"`
+	Action string `json:"action"`
+	details
+	alternatives []provider.Package
+}
+
+func validShortName(name string) bool {
+	if name == "" || strings.HasPrefix(name, "-") {
+		return false
+	}
+	return !strings.ContainsFunc(name, func(r rune) bool {
+		return !unicode.IsGraphic(r) || unicode.IsSpace(r) || r == ':'
+	})
+}
+
+func readProfile(input io.Reader) ([]requirement, error) {
+	reader := &io.LimitedReader{R: input, N: (1 << 20) + 1}
+	scan := bufio.NewScanner(reader)
+	var requirements []requirement
+	for line := 1; scan.Scan(); line++ {
+		raw := strings.TrimSpace(strings.TrimPrefix(scan.Text(), "\ufeff"))
+		if raw == "" || strings.HasPrefix(raw, "#") {
+			continue
+		}
+		names := strings.Split(raw, "|")
+		for i, part := range names {
+			name := strings.TrimSpace(part)
+			src, id := splitTarget(name)
+			if src != "" {
+				if err := provider.ValidateID(src, id); err != nil {
+					return nil, fmt.Errorf("line %d: %w", line, err)
+				}
+			} else if len(names) != 1 || !validShortName(name) {
+				return nil, fmt.Errorf("line %d: use a single package name or source:id alternatives separated by |", line)
+			}
+			names[i] = name
+		}
+		requirements = append(requirements, requirement{line, names, len(names) > 1})
+	}
+	if err := scan.Err(); err != nil {
+		return nil, err
+	}
+	if reader.N == 0 {
+		return nil, errors.New("package list exceeds 1 MiB")
+	}
+	if len(requirements) == 0 {
+		return nil, errors.New("empty package list")
+	}
+	return requirements, nil
+}
+
+func localRequirements(requirements []requirement, local []string) ([]requirement, []string, []string, error) {
+	var ids, sources []string
+	out := make([]requirement, len(requirements))
+	for i, r := range requirements {
+		var names []string
+		targets := r.names
+		firstSource, id := splitTarget(r.names[0])
+		if firstSource == "" {
+			targets = slices.Clone(aliases[strings.ToLower(id)])
+			for _, s := range local {
+				targets = append(targets, s+":"+id)
+			}
+		}
+		for _, target := range targets {
+			src, id := splitTarget(target)
+			if !slices.Contains(local, src) {
+				continue
+			}
+			names = append(names, strings.ToLower(target))
+			ids = append(ids, id)
+			if firstSource != "" && !slices.Contains(sources, src) {
+				sources = append(sources, src)
+			}
+		}
+		if len(names) == 0 {
+			return nil, nil, nil, fmt.Errorf("line %d: no local manager for %s", r.line, strings.Join(r.names, " | "))
+		}
+		r.names = names
+		out[i] = r
+	}
+	return out, ids, sources, nil
+}
+
+func planProfile(ctx context.Context, db *catalog.Catalog, requirements []requirement) ([]step, error) {
+	local, ids, sources, err := localRequirements(requirements, provider.Available())
+	if err != nil {
+		return nil, err
+	}
+	records, err := db.Named(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	cached := make(map[string]provider.Package, len(records))
+	for _, p := range records {
+		cached[strings.ToLower(key(p))] = p
+	}
+	for _, r := range local {
+		for _, name := range r.names {
+			if p, ok := cached[name]; ok && !slices.Contains(sources, p.Source) {
+				sources = append(sources, p.Source)
+			}
+		}
+	}
+	if len(sources) == 0 {
+		return nil, fmt.Errorf("line %d: no packages found. Run automa sync", requirements[0].line)
+	}
+	entries, err := inventory(ctx, sources, false)
+	if err != nil {
+		return nil, err
+	}
+	installed := make(map[string]provider.Entry, len(entries))
+	for _, e := range entries {
+		installed[strings.ToLower(e.Source+":"+e.ID)] = e
+	}
+
+	var steps []step
+	planned := map[string]bool{}
+	for _, r := range local {
+		s, err := r.resolve(cached, installed, planned)
+		if err != nil {
+			return nil, fmt.Errorf("line %d: %w", r.line, err)
+		}
+		name := strings.ToLower(key(s.Package))
+		if !planned[name] {
+			planned[name] = true
+			steps = append(steps, s)
+		}
+	}
+	return steps, nil
+}
+
+func (r requirement) resolve(cached map[string]provider.Package, installed map[string]provider.Entry, planned map[string]bool) (step, error) {
+	s := step{Line: r.line, Action: "skip"}
+	var candidates []provider.Package
+	var blocked []error
+	for _, name := range r.names {
+		p, ok := cached[name]
+		if e, present := installed[name]; present {
+			if !ok {
+				p = provider.Package{Source: e.Source, ID: e.ID}
+			}
+			s.details = details{Package: p, Available: true, Installed: e.Version}
+			return s, nil
+		}
+		if !ok {
+			continue
+		}
+		if planned[name] {
+			s.Package = p
+			return s, nil
+		}
+		if err := checkInstall(p); err != nil {
+			blocked = append(blocked, err)
+			continue
+		}
+		if _, err := provider.Plan("install", p.Source, p.ID); err != nil {
+			blocked = append(blocked, err)
+			continue
+		}
+		candidates = append(candidates, p)
+	}
+	if len(candidates) == 0 {
+		if len(blocked) > 0 {
+			return s, errors.Join(blocked...)
+		}
+		return s, fmt.Errorf("no local candidate for %s. Run automa sync", strings.Join(r.names, " | "))
+	}
+	if !r.ordered && len(candidates) > 1 {
+		_, err := selectPackage(candidates)
+		return s, err
+	}
+	s.Action = "install"
+	s.alternatives = candidates
+	d, err := withVersion(details{Package: candidates[0], Available: true}, "install", "")
+	s.details = d
+	return s, err
+}
+
+func profile(ctx context.Context, db *catalog.Catalog, path string, execute, asJSON, yes bool) error {
+	file, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	reqs, err := readProfile(file)
+	if err = errors.Join(err, file.Close()); err != nil {
+		return err
+	}
+	steps, err := planProfile(ctx, db, reqs)
+	if err != nil {
+		return err
+	}
+	if asJSON {
+		return output(steps)
+	}
+	pending := 0
+	for _, s := range steps {
+		if s.Action == "skip" {
+			fmt.Printf("Skip     %s (%s installed)\n", key(s.Package), s.Installed)
+		} else {
+			fmt.Printf("Install  %s    %s\n", key(s.Package), commandLine(s.Command))
+			pending++
+		}
+	}
+	if !execute || pending == 0 {
+		return nil
+	}
+	if !yes {
+		if err := confirm("Install the missing packages?", interactive()); err != nil {
+			return err
+		}
+	}
+	for _, s := range steps {
+		if s.Action == "skip" {
+			continue
+		}
+		if err := s.install(ctx); err != nil {
+			fmt.Fprintf(os.Stderr, "Stopped at line %d (%s). Earlier changes remain in place.\n", s.Line, key(s.Package))
+			return err
+		}
+	}
+	return nil
+}
+
+func (s step) install(ctx context.Context) error {
+	// An earlier command may have pulled in a later requirement as a dependency.
+	for _, p := range s.alternatives {
+		check, cancel := context.WithTimeout(ctx, 30*time.Second)
+		version, err := provider.Installed(check, p.Source, p.ID)
+		cancel()
+		if err != nil {
+			return err
+		}
+		if version != "" {
+			fmt.Printf("Skip     %s (%s installed)\n", key(p), version)
+			return nil
+		}
+	}
+	return apply(ctx, "install", s.details)
+}

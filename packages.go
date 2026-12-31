@@ -119,11 +119,10 @@ func prepare(ctx context.Context, action string, p provider.Package, available [
 		}
 		return d, fmt.Errorf("%s is catalog-only on this machine", key(p))
 	}
-	if p.Blocked != "" && action != "info" && action != "remove" {
-		return d, fmt.Errorf("%s: %s", key(p), p.Blocked)
-	}
-	if p.Disabled && action != "info" && action != "remove" {
-		return d, fmt.Errorf("%s is disabled by its source", key(p))
+	if action != "info" && action != "remove" {
+		if err := checkInstall(p); err != nil {
+			return d, err
+		}
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
@@ -131,6 +130,21 @@ func prepare(ctx context.Context, action string, p provider.Package, available [
 	if err != nil {
 		return d, err
 	}
+	return withVersion(d, action, installed)
+}
+
+func checkInstall(p provider.Package) error {
+	if p.Blocked != "" {
+		return fmt.Errorf("%s: %s", key(p), p.Blocked)
+	}
+	if p.Disabled {
+		return fmt.Errorf("%s is disabled by its source", key(p))
+	}
+	return nil
+}
+
+func withVersion(d details, action, installed string) (details, error) {
+	p := d.Package
 	d.Installed = installed
 	if action == "info" {
 		return d, nil
@@ -141,6 +155,7 @@ func prepare(ctx context.Context, action string, p provider.Package, available [
 	if p.Source == "pacman" && action == "install" && installed != "" {
 		return d, fmt.Errorf("%s is already installed. Use a full system upgrade to update Arch packages", key(p))
 	}
+	var err error
 	d.Command, err = provider.Plan(action, p.Source, p.ID)
 	if err != nil {
 		return d, err
@@ -183,14 +198,18 @@ func (d details) show() {
 		fmt.Println("Installed ", d.Installed)
 	}
 	if d.Command != nil {
-		args := slices.Clone(d.Command)
-		for i, arg := range args {
-			if strings.ContainsAny(arg, "&!") {
-				args[i] = fmt.Sprintf("%q", arg)
-			}
-		}
-		fmt.Println("Command   ", strings.Join(args, " "))
+		fmt.Println("Command   ", commandLine(d.Command))
 	}
+}
+
+func commandLine(cmd []string) string {
+	args := slices.Clone(cmd)
+	for i, arg := range args {
+		if strings.ContainsAny(arg, "&!") {
+			args[i] = fmt.Sprintf("%q", arg)
+		}
+	}
+	return strings.Join(args, " ")
 }
 
 func packages(ctx context.Context, db *catalog.Catalog, cmd string, args []string, asJSON, yes bool) error {
@@ -214,11 +233,21 @@ func packages(ctx context.Context, db *catalog.Catalog, cmd string, args []strin
 	if err != nil {
 		return err
 	}
+	available := provider.Available()
+	if len(matches) > 1 && action != "info" {
+		local := slices.DeleteFunc(matches, func(p provider.Package) bool {
+			return !slices.Contains(available, p.Source) || (action != "remove" && checkInstall(p) != nil)
+		})
+		if len(local) == 0 {
+			return errors.New("none of the matching packages are available locally. Specify a source and ID for details")
+		}
+		matches = local
+	}
 	p, err := selectPackage(matches)
 	if err != nil {
 		return err
 	}
-	d, err := prepare(ctx, action, p, provider.Available())
+	d, err := prepare(ctx, action, p, available)
 	if err != nil {
 		return err
 	}

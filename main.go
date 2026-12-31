@@ -34,6 +34,8 @@ const usage = `automa  ·  Search software and run local Compose projects
   automa search <text>               Search package names and descriptions offline
   automa info <package>              Inspect metadata and local installation
   automa plan [action] <package>     Preview the native command (default install)
+  automa plan --file <path>          Preview missing packages in a portable list
+  automa apply <path>                Install missing packages from that list
   automa install <package>           Install through a local manager
   automa update <package>            Upgrade one installed package
   automa remove <package>            Uninstall one package
@@ -49,7 +51,7 @@ const usage = `automa  ·  Search software and run local Compose projects
 Use source:id for an exact native package, e.g. brew:ripgrep or winget:Mozilla.Firefox.
 Sources: brew, cask, winget, apt, dnf, pacman, flatpak.
 Use --json before doctor, available, installed, updates, search, info, plan, list or services.
-Prefix install, update or remove with --yes to skip automa's confirmation.
+Prefix install, update, remove or apply with --yes to skip automa's confirmation.
 Use --version to print the version.`
 
 func main() {
@@ -114,7 +116,7 @@ func run(ctx context.Context, args []string) (err error) {
 	if asJSON && !slices.Contains([]string{"doctor", "available", "installed", "updates", "search", "info", "plan", "list", "services"}, cmd) {
 		return fmt.Errorf("--json is not supported for %q", cmd)
 	}
-	if yes && !slices.Contains([]string{"install", "remove", "update"}, cmd) {
+	if yes && !slices.Contains([]string{"install", "remove", "update", "apply"}, cmd) {
 		return fmt.Errorf("--yes is not supported for %q", cmd)
 	}
 	switch cmd {
@@ -126,7 +128,7 @@ func run(ctx context.Context, args []string) (err error) {
 		return nil
 	case "installed", "updates":
 		return showInventory(ctx, rest, cmd == "updates", asJSON)
-	case "sync", "doctor", "available", "search", "info", "plan", "install", "remove", "update":
+	case "apply", "sync", "doctor", "available", "search", "info", "plan", "install", "remove", "update":
 		path, e := cachePath()
 		if e != nil {
 			return e
@@ -140,6 +142,15 @@ func run(ctx context.Context, args []string) (err error) {
 				err = errors.Join(err, e)
 			}
 		}()
+		if cmd == "apply" || (cmd == "plan" && len(rest) > 0 && rest[0] == "--file") {
+			if cmd == "plan" {
+				rest = rest[1:]
+			}
+			if len(rest) != 1 {
+				return errors.New("usage: automa plan --file <path> or automa apply <path>")
+			}
+			return profile(ctx, db, rest[0], cmd == "apply", asJSON, yes)
+		}
 		switch cmd {
 		case "sync":
 			return syncCatalogs(ctx, db, rest)
