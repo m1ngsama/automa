@@ -43,6 +43,7 @@ jobs:
         run: |
           go test -race ./...
           ./tests/cli.sh
+          ./tests/packages.sh
           ./automa sync apt
           ./automa info apt:apt
           ./automa --json installed apt | jq -e 'any(.[]; .id == "apt")'
