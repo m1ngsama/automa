@@ -74,8 +74,17 @@ func readProfile(input io.Reader) ([]requirement, error) {
 	return requirements, nil
 }
 
-func localRequirements(requirements []requirement, local []string) ([]requirement, []string, []string, error) {
-	var ids, sources []string
+func loadProfile(path string) ([]requirement, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	reqs, err := readProfile(file)
+	return reqs, errors.Join(err, file.Close())
+}
+
+func localRequirements(requirements []requirement, local []string) ([]requirement, []string) {
+	var ids []string
 	out := make([]requirement, len(requirements))
 	for i, r := range requirements {
 		var names []string
@@ -94,55 +103,85 @@ func localRequirements(requirements []requirement, local []string) ([]requiremen
 			}
 			names = append(names, strings.ToLower(target))
 			ids = append(ids, id)
-			if firstSource != "" && !slices.Contains(sources, src) {
-				sources = append(sources, src)
-			}
-		}
-		if len(names) == 0 {
-			return nil, nil, nil, fmt.Errorf("line %d: no local manager for %s", r.line, strings.Join(r.names, " | "))
 		}
 		r.names = names
 		out[i] = r
 	}
-	return out, ids, sources, nil
+	return out, ids
 }
 
-func planProfile(ctx context.Context, db *catalog.Catalog, requirements []requirement) ([]step, error) {
-	local, ids, sources, err := localRequirements(requirements, provider.Available())
-	if err != nil {
-		return nil, err
+type profileState struct {
+	local     []requirement
+	cached    map[string]provider.Package
+	installed map[string]provider.Entry
+}
+
+func inspectProfile(ctx context.Context, db *catalog.Catalog, requirements []requirement) (*profileState, error) {
+	managers := provider.Available()
+	local, ids := localRequirements(requirements, managers)
+	state := &profileState{local: local}
+	if len(ids) == 0 {
+		return state, nil
 	}
 	records, err := db.Named(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	cached := make(map[string]provider.Package, len(records))
+	state.cached = make(map[string]provider.Package, len(records))
 	for _, p := range records {
-		cached[strings.ToLower(key(p))] = p
+		state.cached[strings.ToLower(key(p))] = p
 	}
-	for _, r := range local {
+	var sources []string
+	for i, r := range local {
+		if src, id := splitTarget(requirements[i].names[0]); src == "" {
+			r.names = state.shortNames(strings.ToLower(id), r.names)
+			local[i] = r
+		}
 		for _, name := range r.names {
-			if p, ok := cached[name]; ok && !slices.Contains(sources, p.Source) {
-				sources = append(sources, p.Source)
+			src, _ := splitTarget(name)
+			if !slices.Contains(sources, src) {
+				sources = append(sources, src)
 			}
 		}
-	}
-	if len(sources) == 0 {
-		return nil, fmt.Errorf("line %d: no packages found. Run automa sync", requirements[0].line)
 	}
 	entries, err := inventory(ctx, sources, false)
 	if err != nil {
 		return nil, err
 	}
-	installed := make(map[string]provider.Entry, len(entries))
+	state.installed = make(map[string]provider.Entry, len(entries))
 	for _, e := range entries {
-		installed[strings.ToLower(e.Source+":"+e.ID)] = e
+		state.installed[strings.ToLower(e.Source+":"+e.ID)] = e
 	}
+	return state, nil
+}
 
+func (state *profileState) shortNames(id string, names []string) []string {
+	known := names[:0]
+	for _, name := range names {
+		_, cached := state.cached[name]
+		matches := func(target string) bool { return strings.EqualFold(target, name) }
+		if cached || slices.ContainsFunc(portable[id], matches) || slices.ContainsFunc(aliases[id], matches) {
+			known = append(known, name)
+		}
+	}
+	if len(known) == 0 {
+		return names
+	}
+	return known
+}
+
+func planProfile(ctx context.Context, db *catalog.Catalog, requirements []requirement) ([]step, error) {
+	state, err := inspectProfile(ctx, db, requirements)
+	if err != nil {
+		return nil, err
+	}
 	var steps []step
 	planned := map[string]bool{}
-	for _, r := range local {
-		s, err := r.resolve(cached, installed, planned)
+	for _, r := range state.local {
+		s, err := r.resolve(state.cached, state.installed, planned)
+		if err == nil && s.Action == "install" {
+			s.details, err = withVersion(s.details, "install", "")
+		}
 		if err != nil {
 			return nil, fmt.Errorf("line %d: %w", r.line, err)
 		}
@@ -157,6 +196,9 @@ func planProfile(ctx context.Context, db *catalog.Catalog, requirements []requir
 
 func (r requirement) resolve(cached map[string]provider.Package, installed map[string]provider.Entry, planned map[string]bool) (step, error) {
 	s := step{Line: r.line, Action: "skip"}
+	if len(r.names) == 0 {
+		return s, errors.New("no local manager for this requirement. Run automa doctor")
+	}
 	var candidates []provider.Package
 	var blocked []error
 	for _, name := range r.names {
@@ -191,24 +233,19 @@ func (r requirement) resolve(cached map[string]provider.Package, installed map[s
 		}
 		return s, fmt.Errorf("no local candidate for %s. Run automa sync", strings.Join(r.names, " | "))
 	}
+	s.alternatives = candidates
 	if !r.ordered && len(candidates) > 1 {
 		_, err := selectPackage(candidates)
 		return s, err
 	}
 	s.Action = "install"
-	s.alternatives = candidates
-	d, err := withVersion(details{Package: candidates[0], Available: true}, "install", "")
-	s.details = d
-	return s, err
+	s.details = details{Package: candidates[0], Available: true}
+	return s, nil
 }
 
 func profile(ctx context.Context, db *catalog.Catalog, path string, execute, asJSON, yes bool) error {
-	file, err := os.Open(path)
+	reqs, err := loadProfile(path)
 	if err != nil {
-		return err
-	}
-	reqs, err := readProfile(file)
-	if err = errors.Join(err, file.Close()); err != nil {
 		return err
 	}
 	steps, err := planProfile(ctx, db, reqs)

@@ -31,10 +31,11 @@ const usage = `automa  ·  Search software and run local Compose projects
   automa available                   List all local installation candidates
   automa installed [source ...]      List installed packages and versions
   automa updates [source ...]        Show upgrades reported by local managers
-  automa export [--portable] [source ...]  Write a package list for another machine
+  automa export [--portable] [sources...]  Write a package list
   automa search <text>               Search package names and descriptions offline
   automa info <package>              Inspect metadata and local installation
   automa plan [action] <package>     Preview the native command (default install)
+  automa diff [--missing] <path>     Compare a list or print missing package IDs
   automa plan --file <path>          Preview missing packages in a portable list
   automa apply <path>                Install missing packages from that list
   automa install <package>           Install through a local manager
@@ -51,7 +52,7 @@ const usage = `automa  ·  Search software and run local Compose projects
 
 Use source:id for an exact native package, e.g. brew:ripgrep or winget:Mozilla.Firefox.
 Sources: brew, cask, winget, apt, dnf, pacman, flatpak.
-Use --json before doctor, available, installed, updates, export, search, info, plan, list or services.
+Use --json before doctor, available, installed, updates, export, search, info, diff, plan, list or services.
 Prefix install, update, remove or apply with --yes to skip automa's confirmation.
 Use --version to print the version.`
 
@@ -65,6 +66,9 @@ func main() {
 	}
 	if interrupted || errors.Is(err, context.Canceled) {
 		os.Exit(130)
+	}
+	if err == errDifferences {
+		os.Exit(2)
 	}
 	if exit, ok := err.(*exec.ExitError); ok {
 		os.Exit(exit.ExitCode())
@@ -114,7 +118,7 @@ func run(ctx context.Context, args []string) (err error) {
 		return menu(ctx)
 	}
 	cmd, rest := args[0], args[1:]
-	if asJSON && !slices.Contains([]string{"doctor", "available", "installed", "updates", "export", "search", "info", "plan", "list", "services"}, cmd) {
+	if asJSON && !slices.Contains([]string{"doctor", "available", "installed", "updates", "export", "search", "info", "diff", "plan", "list", "services"}, cmd) {
 		return fmt.Errorf("--json is not supported for %q", cmd)
 	}
 	if yes && !slices.Contains([]string{"install", "remove", "update", "apply"}, cmd) {
@@ -131,7 +135,7 @@ func run(ctx context.Context, args []string) (err error) {
 		return exportProfile(ctx, rest, asJSON)
 	case "installed", "updates":
 		return showInventory(ctx, rest, cmd == "updates", asJSON)
-	case "apply", "sync", "doctor", "available", "search", "info", "plan", "install", "remove", "update":
+	case "diff", "apply", "sync", "doctor", "available", "search", "info", "plan", "install", "remove", "update":
 		path, e := cachePath()
 		if e != nil {
 			return e
@@ -155,6 +159,8 @@ func run(ctx context.Context, args []string) (err error) {
 			return profile(ctx, db, rest[0], cmd == "apply", asJSON, yes)
 		}
 		switch cmd {
+		case "diff":
+			return diffProfile(ctx, db, rest, asJSON)
 		case "sync":
 			return syncCatalogs(ctx, db, rest)
 		case "available":

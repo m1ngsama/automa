@@ -70,6 +70,8 @@ func lookup(ctx context.Context, db *catalog.Catalog, target string) ([]provider
 	return matches, nil
 }
 
+var errAmbiguous = errors.New("choose a specific package")
+
 func selectPackage(matches []provider.Package) (provider.Package, error) {
 	switch len(matches) {
 	case 0:
@@ -81,7 +83,7 @@ func selectPackage(matches []provider.Package) (provider.Package, error) {
 	for _, p := range matches {
 		ids = append(ids, key(p))
 	}
-	return provider.Package{}, fmt.Errorf("choose a specific package: %s", strings.Join(ids, ", "))
+	return provider.Package{}, fmt.Errorf("%w: %s", errAmbiguous, strings.Join(ids, ", "))
 }
 
 func search(ctx context.Context, db *catalog.Catalog, text string, asJSON bool) error {

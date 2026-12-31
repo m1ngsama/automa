@@ -36,14 +36,21 @@ func exportProfile(ctx context.Context, args []string, asJSON bool) error {
 	if len(lines) == 0 {
 		return errors.New("no packages to export")
 	}
-	text := strings.Join(lines, "\n") + "\n"
-	if _, err := readProfile(strings.NewReader(text)); err != nil {
-		return fmt.Errorf("cannot export package list: %w", err)
+	return writeProfileLines(lines, asJSON)
+}
+
+func writeProfileLines(lines []string, asJSON bool) error {
+	text := strings.Join(lines, "\n")
+	if len(lines) > 0 {
+		text += "\n"
+		if _, err := readProfile(strings.NewReader(text)); err != nil {
+			return fmt.Errorf("cannot export package list: %w", err)
+		}
 	}
 	if asJSON {
 		return output(lines)
 	}
-	_, err = fmt.Fprint(os.Stdout, text)
+	_, err := fmt.Fprint(os.Stdout, text)
 	return err
 }
 
