@@ -48,11 +48,13 @@ func choose(ctx context.Context, title string, choices ...string) (string, error
 }
 
 func menu(ctx context.Context) error {
-	category, err := choose(ctx, "automa", "Search packages", "Compose projects", "Search services", "Sync catalogs", "System information")
+	category, err := choose(ctx, "automa", "Search packages", "Installed packages", "Available updates", "Compose projects", "Search services", "Sync catalogs", "System information")
 	if err != nil {
 		return err
 	}
 	switch category {
+	case "Installed packages", "Available updates":
+		return inventoryMenu(ctx, category == "Available updates")
 	case "Sync catalogs":
 		return run(ctx, []string{"sync"})
 	case "System information":
@@ -141,4 +143,45 @@ func projectMenu(ctx context.Context, byService bool) error {
 	}
 	args := map[string][]string{"Status": {"ps"}, "Services": {"config", "--services"}, "Logs": {"logs", "--tail", "50"}, "Stop": {"stop"}}
 	return project.Run(ctx, root, name, args[choice], os.Stdin, os.Stdout, os.Stderr)
+}
+
+func inventoryMenu(ctx context.Context, updates bool) error {
+	entries, err := inventory(ctx, nil, updates)
+	if err != nil {
+		return err
+	}
+	if len(entries) == 0 {
+		if updates {
+			fmt.Println("No updates reported by the selected managers.")
+		} else {
+			fmt.Println("No installed packages found.")
+		}
+		return nil
+	}
+	items := make([]string, len(entries))
+	for i, entry := range entries {
+		items[i] = inventoryLabel(entry)
+	}
+	choice, err := choose(ctx, "Package", items...)
+	if err != nil {
+		return err
+	}
+	id, _, _ := strings.Cut(choice, "\t")
+	src, _ := splitTarget(id)
+	actions := []string{"Show versions", "info"}
+	if src != "pacman" {
+		actions = append(actions, "plan update", "update")
+	}
+	if !updates {
+		actions = append(actions, "plan remove", "remove")
+	}
+	action, err := choose(ctx, id, actions...)
+	if err != nil {
+		return err
+	}
+	if action == "Show versions" {
+		fmt.Println(choice)
+		return nil
+	}
+	return run(ctx, append(strings.Fields(action), id))
 }

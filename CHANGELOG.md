@@ -14,6 +14,7 @@
 
 ### Added
 
+- List installed software and available updates directly from local managers with `automa installed` and `automa updates`.
 - Find active services across trusted projects by name or image with `automa services`. The menu opens the selected service’s project.
 - Detect package managers, sync catalogs, search offline and list local installation candidates with `automa available`.
 - Preview package commands before installing, updating or removing software. Use `--json` with read commands to integrate with other tools.
