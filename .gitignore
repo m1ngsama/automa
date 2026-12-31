@@ -1,7 +1,12 @@
 # Environment files with secrets
 .env
+.env.*
 *.env
 !.env.example
+*.key
+*.pem
+secrets/
+private/
 
 # Runtime data
 **/data/
@@ -16,6 +21,7 @@
 **/logs/
 
 # Backups
+backups/
 *.tar.gz
 *.zip
 
